@@ -60,6 +60,9 @@
         <label class="field">送信先<select id="target"><option value="search">Chrome検索</option><option value="generic">汎用版（Windows）</option><option value="legacy">従来入力</option></select></label>
         <p class="hint">Chrome検索はGoogle検索URLを入力します。EnterがOFFのときは、日本語の生テキストではなくURLがアドレスバーに残ります。</p>
         <p class="hint">汎用版はPCで選択中のDiscordなどへ入力します。Windowsのレジストリ「HKEY_CURRENT_USER\Control Panel\Input Method」に文字列値「EnableHexNumpad」=「1」を設定し、PCを再起動してください。アプリによって動作差があります。絵文字などU+FFFFを超える文字は対象外です。</p>
+        <button id="hex-setup" class="secondary hex-setup" type="button" disabled>Windowsの汎用入力設定を有効にする</button>
+        <button id="hex-reset" class="secondary hex-setup" type="button" disabled>Windowsの汎用入力設定を元に戻す</button>
+        <p class="hint">ESP32接続後、対象PCをWindowsにして実行します。確認画面が出ます。PCの画面をロック解除してください。「元に戻す」はEnableHexNumpadの値を削除し、Windowsの既定状態に戻します。</p>
         <p class="hint">従来入力は選択中のアプリへ入力します。日本語はWindowsのWord・Alt+X対応メモ帳向けです。Chromeには使用できません。MacはASCIIのみです。</p>
         <div class="separator"></div>
         <label class="field">合言葉を使う<input id="phrase-enabled" type="checkbox"></label>
@@ -75,6 +78,12 @@
       <button class="primary save" type="submit">保存</button>
       <p id="settings-message" class="hint" role="status"></p>
     </form>
+  </dialog>
+  <dialog id="hex-confirm" aria-labelledby="hex-confirm-title">
+    <h2 id="hex-confirm-title">Windowsの設定変更</h2>
+    <p id="hex-confirm-description" class="hint">PCのレジストリに「EnableHexNumpad = 1」を設定するコマンドを、ESP32のUSBキーボードから送ります。PCをロック解除してから実行してください。反映にはPCの再起動が必要です。</p>
+    <p class="hint">送信コマンド：<code id="hex-confirm-command">reg.exe add "HKCU\Control Panel\Input Method" /v EnableHexNumpad /t REG_SZ /d 1 /f</code></p>
+    <div class="confirm-actions"><button id="hex-cancel" class="secondary" type="button">キャンセル</button><button id="hex-approve" class="primary" type="button">決定</button></div>
   </dialog>
   <script type="module" src="app.js"></script>
 </body>

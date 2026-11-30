@@ -202,6 +202,39 @@ test('generic mode on older firmware remains unavailable without blocking Chrome
   await expect(page.locator('#generic-hint')).toBeVisible();
   await expect(page.locator('#chrome')).toBeEnabled();
 });
+test('Windows setup in settings requires confirmation before any BLE operation', async ({ page }) => {
+  await setup(page); await connect(page);
+  await page.locator('#settings-open').click();
+  await expect(page.locator('#hex-setup')).toBeEnabled();
+  await page.locator('#hex-setup').click();
+  await expect(page.locator('#hex-confirm')).toBeVisible();
+  expect(await page.evaluate(() => bleMock.operations.length)).toBe(0);
+  await page.locator('#hex-cancel').click();
+  expect(await page.evaluate(() => bleMock.operations.length)).toBe(0);
+  await page.locator('#hex-setup').click();
+  await page.locator('#hex-approve').click();
+  await expect.poll(() => page.evaluate(() => bleMock.operations.length)).toBe(1);
+  expect(await page.evaluate(() => bleMock.operations[0])).toMatchObject({ op: 5, bytes: [] });
+  await expect(page.locator('#settings-message')).toContainText('再起動');
+  await page.locator('#hex-reset').click();
+  await expect(page.locator('#hex-confirm-description')).toContainText('値を削除');
+  expect(await page.evaluate(() => bleMock.operations.length)).toBe(1);
+  await page.locator('#hex-cancel').click();
+  expect(await page.evaluate(() => bleMock.operations.length)).toBe(1);
+  await page.locator('#hex-reset').click();
+  await page.locator('#hex-approve').click();
+  await expect.poll(() => page.evaluate(() => bleMock.operations.length)).toBe(2);
+  expect(await page.evaluate(() => bleMock.operations[1])).toMatchObject({ op: 6, bytes: [] });
+});
+test('Windows setup is unavailable with old firmware or a Mac target', async ({ page }) => {
+  await setup(page, { noConfigure: true }); await connect(page);
+  await page.locator('#settings-open').click();
+  await expect(page.locator('#hex-setup')).toBeDisabled();
+  await expect(page.locator('#hex-reset')).toBeDisabled();
+  await page.locator('#os').selectOption('mac');
+  await expect(page.locator('#hex-setup')).toBeDisabled();
+  await expect(page.locator('#hex-reset')).toBeDisabled();
+});
 
 test('busy survives acceptance; rapid clicks and edited input cannot interrupt', async ({ page }) => {
   await setup(page, { hold: true }); await connect(page); await page.locator('#text').fill('first');

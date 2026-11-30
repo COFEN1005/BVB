@@ -74,11 +74,19 @@ test('protocol header specifies operation, PC OS, layout, ID and exact byte size
   assert.equal(new DataView(b.buffer).getUint16(10, true), 4096);
   assert.equal(makeHeader(1, 'open', defaults, 0)[8], 0);
   assert.equal(makeHeader(2, 'generic', { ...defaults, os: 'windows' }, 3)[6], 4);
+  const setup = makeHeader(3, 'configureHex', { ...defaults, os: 'windows' }, 0);
+  assert.equal(setup[6], 5); assert.equal(setup[8], 0);
+  assert.equal(payloadFor('configureHex', 'user text is ignored', 'windows').length, 0);
+  const reset = makeHeader(4, 'resetHex', { ...defaults, os: 'windows' }, 0);
+  assert.equal(reset[6], 6); assert.equal(reset[8], 0);
+  assert.equal(payloadFor('resetHex', 'user text is ignored', 'windows').length, 0);
 });
 test('capabilities must match version, features, and payload capacity', () => {
   const b = Uint8Array.from([66,86,66,50,7,0,0,16,1,0,0,0,12,0,0,0]);
   assert.deepEqual(parseCaps(new DataView(b.buffer)), { features: 7, state: 0, boot: 1, lastId: 12 });
   b[4] = 15; assert.equal(parseCaps(new DataView(b.buffer)).features, 15);
+  b[4] = 31; assert.equal(parseCaps(new DataView(b.buffer)).features, 31);
+  b[4] = 63; assert.equal(parseCaps(new DataView(b.buffer)).features, 63);
   b[4] = 1; assert.throws(() => parseCaps(new DataView(b.buffer)), /更新/);
 });
 test('HID wait scales with byte count, delays and Alt+X; it exceeds five seconds', () => {

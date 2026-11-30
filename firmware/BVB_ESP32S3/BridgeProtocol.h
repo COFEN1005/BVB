@@ -6,7 +6,7 @@
 namespace bvb {
 constexpr size_t MAX_BYTES = 4096;
 constexpr char GOOGLE[] = "https://www.google.com/search?q=";
-enum Operation : uint8_t { Open = 1, Search = 2, Legacy = 3, Generic = 4 };
+enum Operation : uint8_t { Open = 1, Search = 2, Legacy = 3, Generic = 4, ConfigureHex = 5, ResetHex = 6 };
 enum OS : uint8_t { Windows = 1, Mac = 2 };
 enum State : uint8_t { Idle, Receiving, Queued, Executing };
 enum Event : uint8_t { Accepted = 1, Done = 2, Error = 3 };
@@ -25,7 +25,7 @@ struct Request {
   uint8_t data[MAX_BYTES] = {};
 };
 inline bool validPayload(const Request &r) {
-  if (r.op == Open) return r.length == 0;
+  if (r.op == Open || r.op == ConfigureHex || r.op == ResetHex) return r.length == 0 && (r.op == Open || r.os == Windows);
   if (!r.length) return false;
   if (r.op == Search) {
     constexpr size_t prefix = sizeof(GOOGLE) - 1;
@@ -68,11 +68,12 @@ public:
       const uint32_t id = u32(p + 2);
       if (id <= highWater) { error(id, Duplicate); return; }
       if (state != Idle) { error(id, Busy); return; }
-      if (p[1] != 2 || p[6] < Open || p[6] > Generic || (p[7] != Windows && p[7] != Mac) || (p[6] == Generic && p[7] != Windows) || p[8] > 1 || p[9] > 1 ||
+      if (p[1] != 2 || p[6] < Open || p[6] > ResetHex || (p[7] != Windows && p[7] != Mac) ||
+          ((p[6] == Generic || p[6] == ConfigureHex || p[6] == ResetHex) && p[7] != Windows) || p[8] > 1 || p[9] > 1 ||
           u16(p+12) < 200 || u16(p+12) > 5000 || u16(p+14) < 500 || u16(p+14) > 15000 ||
           u16(p+16) < 100 || u16(p+16) > 5000 || u16(p+18) < 8 || u16(p+18) > 100) { error(id, Format); return; }
       const uint16_t len = u16(p+10);
-      if (len > MAX_BYTES || (p[6] == Open ? len != 0 || p[8] != 0 : len == 0)) { error(id, Size); return; }
+      if (len > MAX_BYTES || ((p[6] == Open || p[6] == ConfigureHex || p[6] == ResetHex) ? len != 0 || p[8] != 0 : len == 0)) { error(id, Size); return; }
       request.id = id; request.op = p[6]; request.os = p[7]; request.enter = p[8]; request.layout = p[9];
       request.length = len; request.shortcutMs = u16(p+12); request.launchMs = u16(p+14);
       request.focusMs = u16(p+16); request.keyMs = u16(p+18);

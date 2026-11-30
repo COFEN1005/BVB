@@ -22,7 +22,7 @@ Capabilities, 16 bytes:
 | Offset | Length | Meaning |
 | --- | --- | --- |
 | 0 | 4 | ASCII `BVB2` |
-| 4 | 1 | Features: 1=open, 2=search, 4=legacy, 8=generic Windows input; value 7 or 15 |
+| 4 | 1 | Features: 1=open, 2=search, 4=legacy, 8=generic Windows input, 16=Windows HexNumpad setup, 32=reset; value 7, 15, 31 or 63 |
 | 5 | 1 | State: 0=idle, 1=receiving, 2=queued, 3=executing |
 | 6 | 2 | Maximum payload: 4096 |
 | 8 | 4 | Random boot identifier |
@@ -41,11 +41,11 @@ an operation with a fresh ID after an uncertain outcome.
 | 0 | 1 | `B1` |
 | 1 | 1 | Protocol version `02` |
 | 2 | 4 | Operation ID (nonzero) |
-| 6 | 1 | Operation: 1=open, 2=search, 3=legacy, 4=generic Windows input |
+| 6 | 1 | Operation: 1=open, 2=search, 3=legacy, 4=generic Windows input, 5=Windows HexNumpad setup, 6=reset |
 | 7 | 1 | PC OS: 1=Windows, 2=Mac |
-| 8 | 1 | Append Enter: 0/1; open requires 0 |
+| 8 | 1 | Append Enter: 0/1; open, setup and reset require 0 |
 | 9 | 1 | PC keyboard: 0=US, 1=JIS |
-| 10 | 2 | Payload length N, ≤4096; open requires 0; others require >0 |
+| 10 | 2 | Payload length N, ≤4096; open, setup and reset require 0; others require >0 |
 | 12 | 2 | Shortcut delay, 200–5000 ms |
 | 14 | 2 | Launch delay, 500–15000 ms |
 | 16 | 2 | Address bar focus delay, 100–5000 ms |
@@ -75,7 +75,11 @@ Generic payload uses the same marker with 4 uppercase hex digits and only BMP
 characters (U+0080–U+FFFF excluding surrogates); it requires Windows and
 `EnableHexNumpad=1`. Firmware holds Alt, taps keypad plus and the four hex
 digits, then releases Alt. Applications may intercept Alt shortcuts.
-Open has no payload. All payloads are fully validated before any HID keypress.
+Open, Windows setup and reset have no payload. The setup operation types only a fixed
+firmware command: `reg.exe add "HKCU\Control Panel\Input Method" /v EnableHexNumpad /t REG_SZ /d 1 /f`.
+Reset types `reg.exe delete "HKCU\Control Panel\Input Method" /v EnableHexNumpad /f`.
+The website presents a confirmation dialog before sending either operation. All
+payloads are fully validated before any HID keypress.
 
 Payload capacity excludes transport metadata. Total write bytes:
 `N + 20 + 7*ceil(N/13) + 5`; at N=4096 this is 6333 bytes, at N=0 it is 25.

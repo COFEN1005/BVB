@@ -69,6 +69,10 @@ input[type="checkbox"] { accent-color: var(--accent); width: 20px; height: 20px;
 .hint { color: var(--muted); font-size: 12px; line-height: 1.7; margin: 12px 0; }
 .separator { border-top: 1px solid var(--border); margin: 24px 0; }
 .save { width: 100%; margin-top: 20px; }
+.hex-setup { width: 100%; min-height: 48px; height: auto; padding: 10px; font-size: 14px; margin-top: 8px; }
+.confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+.confirm-actions button { padding: 0 8px; }
+#hex-confirm code { overflow-wrap: anywhere; }
 @media (min-width: 600px) { main { padding-top: 64px; } }
 @media (max-width: 350px) { main { padding-left: 16px; padding-right: 16px; } header { gap: 4px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

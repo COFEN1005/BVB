@@ -34,6 +34,31 @@ test('generic input requires the new firmware feature before any BLE write', asy
   await updated.execute('generic', payloadFor('generic', '漢', 'windows'), s);
   assert.equal(current.operations[0].op, 4);
 });
+test('Windows setup command is a zero-payload operation gated by firmware features', async () => {
+  const old = installFakeBLE({ noConfigure: true }), bridge = new Bridge(() => {}, () => {});
+  await bridge.connect();
+  await assert.rejects(bridge.execute('configureHex', new Uint8Array(), s), /更新/);
+  assert.equal(old.frames.length, 0);
+  bridge.disconnect();
+  const current = installFakeBLE(), updated = new Bridge(() => {}, () => {});
+  await updated.connect();
+  await updated.execute('configureHex', new Uint8Array(), s);
+  assert.equal(current.operations[0].op, 5);
+  assert.deepEqual(current.operations[0].bytes, []);
+  await assert.rejects(updated.execute('configureHex', new Uint8Array(), { ...s, os: 'mac' }), /Windows/);
+});
+test('Windows reset command is zero-payload and unavailable on older firmware', async () => {
+  const old = installFakeBLE({ noReset: true }), bridge = new Bridge(() => {}, () => {});
+  await bridge.connect();
+  await assert.rejects(bridge.execute('resetHex', new Uint8Array(), s), /更新/);
+  assert.equal(old.frames.length, 0);
+  bridge.disconnect();
+  const current = installFakeBLE(), updated = new Bridge(() => {}, () => {});
+  await updated.connect();
+  await updated.execute('resetHex', new Uint8Array(), s);
+  assert.equal(current.operations[0].op, 6);
+  assert.deepEqual(current.operations[0].bytes, []);
+});
 test('acceptance and completion are separate; busy rejects double taps and interleaving', async () => {
   const mock = installFakeBLE({ hold: true }), progress = [], b = new Bridge(() => {}, x => progress.push(x));
   await b.connect(); const work = b.execute('open', new Uint8Array(), s);

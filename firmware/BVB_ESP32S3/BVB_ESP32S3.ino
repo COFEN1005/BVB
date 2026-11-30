@@ -52,7 +52,7 @@ void notifyStatus(uint8_t event, uint32_t id, uint8_t reason) {
 bvb::Protocol protocol(notifyStatus);
 
 void publishCaps() {
-  uint8_t value[16] = {'B', 'V', 'B', '2', 15, uint8_t(protocol.state), 0, 16};
+  uint8_t value[16] = {'B', 'V', 'B', '2', 63, uint8_t(protocol.state), 0, 16};
   bvb::put32(value+8, bootId); bvb::put32(value+12, protocol.highWater);
   portENTER_CRITICAL(&capsMux);
   memcpy(capsSnapshot, value, sizeof(value));

@@ -113,7 +113,9 @@ export class Bridge {
     if (!this.ready || this.busy) throw new Error('未接続または処理中です');
     if (!['windows', 'mac'].includes(settings.os) || !['us', 'jis'].includes(settings.layout)) throw new Error('設定でPCを選択してください');
     if (kind === 'generic' && (settings.os !== 'windows' || !(this.features & 8))) throw new Error('汎用版にはWindowsと更新したESP32スケッチが必要です');
-    if (bytes.length > MAX_BYTES || (kind === 'open' ? bytes.length !== 0 : bytes.length === 0)) throw new Error('送信容量を確認してください');
+    if (kind === 'configureHex' && (settings.os !== 'windows' || !(this.features & 16))) throw new Error('設定変更にはWindowsと更新したESP32スケッチが必要です');
+    if (kind === 'resetHex' && (settings.os !== 'windows' || !(this.features & 32))) throw new Error('設定を戻すにはWindowsと更新したESP32スケッチが必要です');
+    if (bytes.length > MAX_BYTES || (['open', 'configureHex', 'resetHex'].includes(kind) ? bytes.length !== 0 : bytes.length === 0)) throw new Error('送信容量を確認してください');
     this.busy = true; this.onState();
     let timer;
     try {

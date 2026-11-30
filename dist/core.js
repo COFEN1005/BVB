@@ -5,7 +5,7 @@ export const CAPS = '7f510004-6f3b-4f37-9d9a-6c7f5f11b001';
 export const MAX_BYTES = 4096;
 export const CHUNK = 13;
 export const GOOGLE = 'https://www.google.com/search?q=';
-export const OP = Object.freeze({ open: 1, search: 2, legacy: 3, generic: 4 });
+export const OP = Object.freeze({ open: 1, search: 2, legacy: 3, generic: 4, configureHex: 5, resetHex: 6 });
 export const defaults = Object.freeze({ os: '', layout: '', target: 'search', theme: '',
   phraseEnabled: true, phrase: 'クロームを開いて', enter: true, reverseScroll: false,
   shortcutMs: 500, launchMs: 2000, focusMs: 350, keyMs: 12 });
@@ -75,7 +75,7 @@ export function genericBytes(text, os) {
   return Uint8Array.from(bytes);
 }
 export function payloadFor(kind, text, os) {
-  if (kind === 'open') return new Uint8Array();
+  if (kind === 'open' || kind === 'configureHex' || kind === 'resetHex') return new Uint8Array();
   if (!text.trim()) return new Uint8Array();
   if (kind === 'search') return new TextEncoder().encode(searchURL(text));
   return kind === 'generic' ? genericBytes(text, os) : legacyBytes(text, os);
@@ -89,14 +89,14 @@ export function isPhrase(text, settings) {
 export function totalWireBytes(length) { return length + 25 + Math.ceil(length / CHUNK) * 7; }
 export function parseCaps(value) {
   const b = new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
-  if (b.length !== 16 || String.fromCharCode(...b.slice(0, 4)) !== 'BVB2' || (b[4] !== 7 && b[4] !== 15) || value.getUint16(6, true) !== MAX_BYTES)
+  if (b.length !== 16 || String.fromCharCode(...b.slice(0, 4)) !== 'BVB2' || ![7, 15, 31, 63].includes(b[4]) || value.getUint16(6, true) !== MAX_BYTES)
     throw new Error('対応ファームウェアへ更新してください');
   return { features: b[4], state: b[5], boot: value.getUint32(8, true), lastId: value.getUint32(12, true) };
 }
 export function makeHeader(id, kind, settings, size) {
   const b = new Uint8Array(20), v = new DataView(b.buffer);
   b[0] = 0xb1; b[1] = 2; v.setUint32(2, id, true); b[6] = OP[kind];
-  b[7] = settings.os === 'windows' ? 1 : 2; b[8] = kind !== 'open' && settings.enter ? 1 : 0;
+  b[7] = settings.os === 'windows' ? 1 : 2; b[8] = !['open', 'configureHex', 'resetHex'].includes(kind) && settings.enter ? 1 : 0;
   b[9] = settings.layout === 'jis' ? 1 : 0; v.setUint16(10, size, true);
   ['shortcutMs', 'launchMs', 'focusMs', 'keyMs'].forEach((k, i) => v.setUint16(12 + i * 2, settings[k], true));
   return b;
@@ -104,6 +104,7 @@ export function makeHeader(id, kind, settings, size) {
 // Conservative HID deadline, independent of BLE upload timeout. Includes per-report
 // USB allowance and Alt+X conversion pauses. No retry on expiry.
 export function completionMs(kind, bytes, s) {
+  if (kind === 'configureHex' || kind === 'resetHex') return 15000 + s.launchMs + 3 * s.shortcutMs + 100 * (s.keyMs + 300);
   let reports = bytes.length + (s.enter ? 1 : 0), conversionMs = 0;
   if (kind === 'legacy' || kind === 'generic') for (const b of bytes) if (b === 0x1e) conversionMs += 700;
   const setup = kind === 'legacy' || kind === 'generic' ? 0 : s.launchMs + 4 * s.shortcutMs + 2 * s.focusMs + 30 * (s.keyMs + 300);

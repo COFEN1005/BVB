@@ -41,7 +41,7 @@ int main() {
     for (int c=32; c<=126; ++c) assert(asciiKey(c,jis).usage != 0);
     assert(asciiKey('_',jis).usage == (jis ? 0x87 : 0x2d));
   }
-  for (const char *name : {"search-win", "search-mac", "max", "legacy", "generic", "open"}) {
+  for (const char *name : {"search-win", "search-mac", "max", "legacy", "generic", "open", "configure-hex", "reset-hex"}) {
     Protocol p(notify); auto frames = fixture(name); replies.clear();
     for (const auto &f : frames) feed(p, f);
     assert(p.state == Queued && replies.size() == 1 && std::get<0>(replies[0]) == Accepted);
@@ -52,7 +52,10 @@ int main() {
     for (bool enter : {false, true}) {
       auto r = p.request; if (r.op != Open) r.enter = enter;
       Sink sink; assert(runHid(r, sink)); assert(sink.releases == 2);
-      if (r.op == Open || r.op == Search) {
+      if (r.op == ConfigureHex || r.op == ResetHex) {
+        assert(sink.text == (r.op == ConfigureHex ? HEX_SETUP_COMMAND : HEX_RESET_COMMAND) && sink.enters == 1);
+        assert(sink.actions == std::vector<std::string>({"2:r", "0:a"}));
+      } else if (r.op == Open || r.op == Search) {
         assert(sink.imeOffs == 0);
         const bool win = r.os == Windows;
         assert(sink.actions[0] == (win ? "2:r" : "2: "));
@@ -94,6 +97,8 @@ int main() {
   { Protocol p(notify); auto bad=f[0]; bad[10]=1; bad[11]=16; feed(p,bad); assert(p.state==Idle && std::get<2>(replies.back())==Size); }
   { Protocol p(notify); auto bad=f[0]; bad[6]=255; feed(p,bad); assert(p.highWater==0); }
   { Protocol p(notify); auto bad=fixture("generic")[0]; bad[7]=Mac; feed(p,bad); assert(p.highWater==0); }
+  { Protocol p(notify); auto bad=fixture("configure-hex")[0]; bad[7]=Mac; feed(p,bad); assert(p.highWater==0); }
+  { Protocol p(notify); auto bad=fixture("reset-hex")[0]; bad[7]=Mac; feed(p,bad); assert(p.highWater==0); }
   { Protocol p(notify); Frame old={0xa1,1,0,5,0,0,0,1}; feed(p,old); assert(p.state==Idle); }
   for (std::string bad : {"chrome", "https://www.google.com/search?q=%GG", "https://www.google.com/search?q=a\n", "https://evil.test/?q=a"}) {
     Request r; r.op=Search; r.length=bad.size(); memcpy(r.data,bad.data(),r.length); assert(!validPayload(r));

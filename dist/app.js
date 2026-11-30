@@ -43,7 +43,14 @@ function update() {
   $('pc-backspace').disabled = !bridge.ready || !bridge.key || bridge.busy || !!bridge.keyWrite || document.hidden;
   $('pc-backspace').title = bridge.ready && !bridge.key ? 'Backspaceには更新したESP32スケッチが必要です' : '';
   $('backspace-hint').hidden = !bridge.ready || !!bridge.key;
+  updateHexSetup();
   updateMouse();
+}
+function updateHexSetup() {
+  const unavailable = !bridge.ready || bridge.busy || bridge.connecting ||
+    $('os').value !== 'windows' || !['us', 'jis'].includes($('layout').value);
+  $('hex-setup').disabled = unavailable || !(bridge.features & 16);
+  $('hex-reset').disabled = unavailable || !(bridge.features & 32);
 }
 async function execute(kind) {
   if (!eligible() || composing) return;
@@ -112,9 +119,39 @@ $('settings-open').addEventListener('click', () => {
   $('phrase-enabled').checked = settings.phraseEnabled;
   $('reverse-scroll').checked = settings.reverseScroll;
   $('settings-message').textContent = '';
-  $('settings').showModal(); observePhrase();
+  $('settings').showModal(); updateHexSetup(); observePhrase();
 });
 $('settings-close').addEventListener('click', () => $('settings').close());
+for (const id of ['os', 'layout']) $(id).addEventListener('change', updateHexSetup);
+let hexAction = 'configureHex';
+const hexCommands = {
+  configureHex: 'reg.exe add "HKCU\\Control Panel\\Input Method" /v EnableHexNumpad /t REG_SZ /d 1 /f',
+  resetHex: 'reg.exe delete "HKCU\\Control Panel\\Input Method" /v EnableHexNumpad /f',
+};
+function openHexConfirm(action) {
+  if ($(action === 'configureHex' ? 'hex-setup' : 'hex-reset').disabled) return;
+  hexAction = action;
+  $('hex-confirm-title').textContent = action === 'configureHex' ? 'Windowsの設定変更' : 'Windowsの設定を元に戻す';
+  $('hex-confirm-description').textContent = action === 'configureHex'
+    ? 'PCのレジストリにEnableHexNumpad = 1を設定します。PCをロック解除してください。反映にはPCの再起動が必要です。'
+    : 'EnableHexNumpadの値を削除し、Windowsの既定状態へ戻します。以前の値が別にあった場合、その値は復元できません。PCをロック解除してください。反映にはPCの再起動が必要です。';
+  $('hex-confirm-command').textContent = hexCommands[action];
+  $('hex-confirm').showModal();
+}
+$('hex-setup').addEventListener('click', () => openHexConfirm('configureHex'));
+$('hex-reset').addEventListener('click', () => openHexConfirm('resetHex'));
+$('hex-cancel').addEventListener('click', () => $('hex-confirm').close());
+$('hex-approve').addEventListener('click', async () => {
+  $('hex-confirm').close();
+  if ($(hexAction === 'configureHex' ? 'hex-setup' : 'hex-reset').disabled) { $('settings-message').textContent = 'ESP32へ再接続してから実行してください'; return; }
+  $('hex-setup').disabled = $('hex-reset').disabled = true;
+  $('settings-message').textContent = 'Windowsへ設定コマンドを送信中';
+  try {
+    await bridge.execute(hexAction, new Uint8Array(), { ...settings, os: 'windows', layout: $('layout').value });
+    $('settings-message').textContent = 'コマンドを送信しました。PCで結果を確認し、再起動してください';
+  } catch (error) { $('settings-message').textContent = error.message || '設定コマンドを送信できませんでした'; }
+  update();
+});
 $('settings-form').addEventListener('submit', event => {
   event.preventDefault();
   if (bridge.busy) return;
