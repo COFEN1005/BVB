@@ -200,6 +200,9 @@ bindMouseSurface($('mouse-pad'), false);
 bindMouseSurface($('mouse-scroll'), true);
 const leftButton = $('mouse-left');
 let leftPointer;
+for (const button of [leftButton, $('mouse-right')]) {
+  button.addEventListener('contextmenu', event => event.preventDefault());
+}
 leftButton.addEventListener('pointerdown', event => {
   if (!canUseMouse() || leftHeld || event.button !== 0) return;
   leftPointer = event.pointerId;
