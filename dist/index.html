@@ -31,6 +31,18 @@
     <div class="options"><label class="enter-option"><input id="enter" type="checkbox" checked role="switch"><span class="switch" aria-hidden="true"></span>Enter</label></div>
     <div class="actions"><button id="chrome" class="secondary" type="button" disabled>Chrome</button><button id="send" class="primary" type="button" disabled>送信<span aria-hidden="true">↗</span></button></div>
     <p id="message" role="status" aria-live="polite"></p>
+    <details id="mouse-panel" class="mouse-panel">
+      <summary>マウス操作</summary>
+      <p id="mouse-hint" class="hint" role="status">ESP32に接続してください</p>
+      <div class="mouse-surfaces">
+        <div id="mouse-pad" class="mouse-surface" aria-disabled="true">指を滑らせて移動</div>
+        <div id="mouse-scroll" class="mouse-surface" aria-disabled="true">スクロール</div>
+      </div>
+      <div class="mouse-buttons">
+        <button id="mouse-left" class="secondary" type="button" disabled>左クリック</button>
+        <button id="mouse-right" class="secondary" type="button" disabled>右クリック</button>
+      </div>
+    </details>
   </main>
   <dialog id="settings" aria-labelledby="settings-title">
     <div class="dialog-heading"><h2 id="settings-title">設定</h2><button id="settings-close" class="icon" type="button" aria-label="設定を閉じる">×</button></div>

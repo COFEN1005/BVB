@@ -40,6 +40,17 @@ textarea::placeholder { color: var(--muted); opacity: .7; }
 #send span { font-size: 21px; font-weight: 400; }
 #message { min-height: 40px; margin: 18px 3px 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
 #message.error { color: var(--danger); }
+.mouse-panel { border: 1px solid var(--border); border-radius: 18px; background: var(--surface); padding: 0 14px 14px; }
+.mouse-panel:not([open]) { padding-bottom: 0; }
+.mouse-panel summary { padding: 14px 0; cursor: pointer; font-weight: 600; }
+.mouse-panel .hint { margin-top: 0; }
+.mouse-surfaces, .mouse-buttons { display: grid; gap: 8px; }
+.mouse-surfaces { grid-template-columns: minmax(0, 1fr) 84px; }
+.mouse-surface { display: grid; place-items: center; min-height: 150px; padding: 8px; border: 1px solid var(--border); border-radius: 12px; color: var(--muted); background: var(--soft); text-align: center; font-size: 13px; user-select: none; -webkit-user-select: none; }
+.mouse-surface[aria-disabled="false"] { touch-action: none; }
+.mouse-surface[aria-disabled="true"] { opacity: .5; }
+.mouse-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 8px; }
+.mouse-buttons button { height: 48px; padding: 0 4px; font-size: 14px; }
 dialog { width: min(480px, calc(100% - 24px)); max-height: calc(100svh - 40px); padding: 22px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 22px; }
 dialog::backdrop { background: #05100c80; }
 .dialog-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }

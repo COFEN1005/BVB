@@ -38,6 +38,7 @@ function update() {
   $('connect').classList.toggle('connected', bridge.ready);
   $('connection-label').textContent = bridge.connecting ? '接続中' : bridge.busy ? '処理中' : bridge.ready ? '接続済み' : '未接続';
   $('connect').setAttribute('aria-label', bridge.ready ? 'ESP32から切断' : 'ESP32に接続');
+  updateMouse();
 }
 async function execute(kind) {
   if (!eligible() || composing) return;
@@ -103,4 +104,79 @@ $('settings-form').addEventListener('submit', event => {
   if (!normalizePhrase(next.phrase)) { $('settings-message').textContent = '合言葉を入力してください'; return; }
   settings = settingsFrom(next); save(); applyTheme(); $('settings').close(); update(); observePhrase();
 });
+
+let moveX = 0, moveY = 0, wheel = 0, mouseFrame = 0, sendingMouse = false;
+const mouseClicks = [];
+const mousePanel = $('mouse-panel');
+function canUseMouse() {
+  return mousePanel.open && bridge.ready && !!bridge.mouse && !bridge.busy && !document.hidden;
+}
+function updateMouse() {
+  const enabled = canUseMouse();
+  $('mouse-pad').setAttribute('aria-disabled', String(!enabled));
+  $('mouse-scroll').setAttribute('aria-disabled', String(!enabled));
+  $('mouse-left').disabled = $('mouse-right').disabled = !enabled;
+  $('mouse-hint').textContent = !bridge.ready ? 'ESP32に接続してください'
+    : !bridge.mouse ? 'マウス操作には最新版のESP32スケッチを書き込んでください'
+    : bridge.busy ? '文字の送信中はマウス操作が一時停止します' : '右側のエリアを上下になぞるとスクロールします';
+  if (!enabled) {
+    moveX = moveY = wheel = 0;
+    mouseClicks.length = 0;
+    cancelAnimationFrame(mouseFrame);
+    mouseFrame = 0;
+  }
+}
+function scheduleMouse() {
+  if (!mouseFrame && !sendingMouse && canUseMouse()) mouseFrame = requestAnimationFrame(flushMouse);
+}
+async function flushMouse() {
+  mouseFrame = 0;
+  if (!canUseMouse()) return;
+  const step = value => Math.trunc(Math.max(-127, Math.min(127, value)));
+  const x = step(moveX), y = step(moveY), scroll = step(wheel), click = mouseClicks.shift() || 0;
+  if (!(x || y || scroll || click)) return;
+  moveX -= x; moveY -= y; wheel -= scroll;
+  sendingMouse = true;
+  try { await bridge.sendMouse(x, y, scroll, click); }
+  catch { message('マウス操作の通信が途切れました。ESP32に再接続してください', true); }
+  finally {
+    sendingMouse = false;
+    scheduleMouse();
+  }
+}
+function bindMouseSurface(surface, scrolling) {
+  let pointer, lastX, lastY;
+  surface.addEventListener('pointerdown', event => {
+    if (!canUseMouse() || pointer !== undefined || event.button !== 0) return;
+    pointer = event.pointerId;
+    lastX = event.clientX; lastY = event.clientY;
+    surface.setPointerCapture(pointer);
+  });
+  surface.addEventListener('pointermove', event => {
+    if (event.pointerId !== pointer) return;
+    const dx = event.clientX - lastX, dy = event.clientY - lastY;
+    lastX = event.clientX; lastY = event.clientY;
+    if (!canUseMouse()) return;
+    if (scrolling) wheel = Math.max(-16, Math.min(16, wheel - dy / 14));
+    else {
+      moveX = Math.max(-254, Math.min(254, moveX + dx * 1.35));
+      moveY = Math.max(-254, Math.min(254, moveY + dy * 1.35));
+    }
+    scheduleMouse();
+  });
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    surface.addEventListener(name, event => { if (event.pointerId === pointer) pointer = undefined; });
+  }
+}
+bindMouseSurface($('mouse-pad'), false);
+bindMouseSurface($('mouse-scroll'), true);
+for (const [id, button] of [['mouse-left', 1], ['mouse-right', 2]]) {
+  $(id).addEventListener('click', () => {
+    if (!canUseMouse() || mouseClicks.length >= 4) return;
+    mouseClicks.push(button);
+    scheduleMouse();
+  });
+}
+mousePanel.addEventListener('toggle', updateMouse);
+document.addEventListener('visibilitychange', updateMouse);
 update();

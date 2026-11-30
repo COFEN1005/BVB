@@ -1,5 +1,6 @@
 import { SERVICE, WRITE, STATUS, CAPS, CHUNK, MAX_BYTES, parseCaps, makeHeader, completionMs } from './core.js';
 
+const MOUSE = '7f510005-6f3b-4f37-9d9a-6c7f5f11b001';
 const errors = { 1: '処理中です', 2: '同じ操作IDは実行しません', 3: 'データ形式エラー',
   4: '容量を超えています', 5: 'データ順序エラー', 6: '入力形式エラー', 7: '受信が中断しました', 8: 'HID送出を中断しました' };
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -39,6 +40,10 @@ export class Bridge {
       await bounded(this.status.startNotifications());
       phase = '送信先の取得';
       this.writer = await bounded(service.getCharacteristic(WRITE));
+      try {
+        const mouse = await bounded(service.getCharacteristic(MOUSE), 2500);
+        if (mouse?.uuid?.toLowerCase() === MOUSE) this.mouse = mouse;
+      } catch { /* Older firmware can still send text. */ }
       if (!this.device.gatt.connected) throw new Error('Bluetooth接続が切れました');
       this.ready = true;
     } catch (error) {
@@ -56,10 +61,26 @@ export class Bridge {
     this.pending?.reject(new Error('切断されました。結果不明です'));
     if (this.status && this.listener) this.status.removeEventListener('characteristicvaluechanged', this.listener);
     if (this.device && this.disconnectListener) this.device.removeEventListener('gattserverdisconnected', this.disconnectListener);
-    this.writer = null; this.status = null;
+    this.writer = null; this.status = null; this.mouse = null;
     this.onState();
   }
   disconnect() { this.device?.gatt.disconnect(); this.disconnected(); }
+  async sendMouse(x, y, wheel, click) {
+    if (!this.ready || !this.mouse || this.busy || this.mouseWrite) return;
+    const packet = new Uint8Array([x, y, wheel, click]);
+    const device = this.device;
+    const mouse = this.mouse;
+    const write = bounded(mouse.writeValueWithResponse(packet), 2000);
+    this.mouseWrite = write;
+    try {
+      await write;
+    } catch (error) {
+      if (this.device === device && this.mouse === mouse) this.disconnect();
+      throw error;
+    } finally {
+      this.mouseWrite = null;
+    }
+  }
   receive(v) {
     const p = this.pending;
     if (!p || v.byteLength !== 7 || v.getUint8(0) !== 0xc2 || v.getUint32(2, true) !== p.id) return;
@@ -75,6 +96,7 @@ export class Bridge {
     this.busy = true; this.onState();
     let timer;
     try {
+      if (this.mouseWrite) await this.mouseWrite;
       const caps = parseCaps(await bounded(this.capability.readValue()));
       if (caps.state || caps.boot !== this.boot) throw new Error('ESP32の状態が変わりました。再接続してください');
       const id = Math.max(caps.lastId, this.lastId) + 1;

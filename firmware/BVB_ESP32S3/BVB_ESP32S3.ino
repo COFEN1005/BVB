@@ -9,6 +9,7 @@
 #include <atomic>
 #include "USB.h"
 #include "USBHIDKeyboard.h"
+#include "USBHIDMouse.h"
 #include "tusb.h"
 #include "BridgeProtocol.h"
 #include "HidSequence.h"
@@ -26,12 +27,14 @@ static constexpr char SERVICE_UUID[] = "7f510001-6f3b-4f37-9d9a-6c7f5f11b001";
 static constexpr char WRITE_UUID[] = "7f510002-6f3b-4f37-9d9a-6c7f5f11b001";
 static constexpr char STATUS_UUID[] = "7f510003-6f3b-4f37-9d9a-6c7f5f11b001";
 static constexpr char CAPS_UUID[] = "7f510004-6f3b-4f37-9d9a-6c7f5f11b001";
+static constexpr char MOUSE_UUID[] = "7f510005-6f3b-4f37-9d9a-6c7f5f11b001";
 
 USBHIDKeyboard Keyboard;
+USBHIDMouse Mouse;
 BLECharacteristic *statusCharacteristic = nullptr;
 std::atomic<uint32_t> generation{0};
 std::atomic<bool> connected{false}, overflowed{false}, usbInterrupted{false}, executing{false};
-struct Packet { uint32_t generation; bool duringExecution; uint8_t length; uint8_t data[20]; };
+struct Packet { uint32_t generation; bool duringExecution; bool mouse; uint8_t length; uint8_t data[20]; };
 QueueHandle_t packetQueue;
 uint32_t bootId, observedGeneration = 0, requestGeneration = 0;
 uint8_t capsSnapshot[16] = {};
@@ -74,6 +77,19 @@ class WriteCallbacks : public BLECharacteristicCallbacks {
     if (xQueueSend(packetQueue, &packet, 0) != pdTRUE) overflowed.store(true);
   }
 };
+class MouseCallbacks : public BLECharacteristicCallbacks {
+  void onWrite(BLECharacteristic *characteristic) override {
+    const uint32_t session = generation.load();
+    if (!connected.load() || executing.load()) return;
+    const String value = characteristic->getValue();
+    if (value.length() != 4) return;
+    Packet packet{};
+    packet.generation = session;
+    packet.mouse = true;
+    memcpy(packet.data, value.c_str(), 4);
+    if (packet.data[3] <= 2) xQueueSend(packetQueue, &packet, 0);
+  }
+};
 class ServerCallbacks : public BLEServerCallbacks {
   void onConnect(BLEServer *) override { connected.store(true); }
   void onDisconnect(BLEServer *) override { connected.store(false); generation.fetch_add(1); }
@@ -94,6 +110,15 @@ void serviceTransport() {
   // Bounded work prevents a flooding peer from starving cancellation checks.
   for (int i = 0; i < 16 && xQueueReceive(packetQueue, &packet, 0) == pdTRUE; ++i) {
     if (!connected.load() || packet.generation != generation.load()) continue;
+    if (packet.mouse) {
+      if (executing.load() || protocol.state != bvb::Idle || !tud_mounted() || tud_suspended()) continue;
+      const auto x = static_cast<int8_t>(packet.data[0]);
+      const auto y = static_cast<int8_t>(packet.data[1]);
+      const auto wheel = static_cast<int8_t>(packet.data[2]);
+      if (x || y || wheel) Mouse.move(x, y, wheel);
+      if (packet.data[3]) Mouse.click(packet.data[3] == 1 ? MOUSE_LEFT : MOUSE_RIGHT);
+      continue;
+    }
     if (packet.duringExecution) {
       const bool start = packet.data[0] == 0xb1 && packet.length == 20;
       if (start || ((packet.data[0] == 0xb2 || packet.data[0] == 0xb3) && packet.length >= 5)) {
@@ -163,7 +188,9 @@ void setup() {
   USB.onEvent([](void *, esp_event_base_t, int32_t event, void *) {
     if (event == ARDUINO_USB_STOPPED_EVENT || event == ARDUINO_USB_SUSPEND_EVENT) usbInterrupted.store(true);
   });
-  Keyboard.begin(KeyboardLayout_en_US); USB.begin();
+  Keyboard.begin(KeyboardLayout_en_US);
+  Mouse.begin();
+  USB.begin();
   BLEDevice::init(DEVICE_NAME);
   BLEServer *server = BLEDevice::createServer();
   server->setCallbacks(new ServerCallbacks()); server->advertiseOnDisconnect(true);
@@ -176,6 +203,8 @@ void setup() {
 #endif
   auto *caps = service->createCharacteristic(CAPS_UUID, BLECharacteristic::PROPERTY_READ);
   caps->setCallbacks(new CapabilityCallbacks()); caps->setValue(capsSnapshot, sizeof(capsSnapshot));
+  auto *mouse = service->createCharacteristic(MOUSE_UUID, BLECharacteristic::PROPERTY_WRITE);
+  mouse->setCallbacks(new MouseCallbacks());
   service->start();
   BLEAdvertising *advertising = BLEDevice::getAdvertising();
   advertising->addServiceUUID(SERVICE_UUID); advertising->setScanResponse(true);
