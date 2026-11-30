@@ -50,7 +50,7 @@ textarea::placeholder { color: var(--muted); opacity: .7; }
 .mouse-surface[aria-disabled="false"] { touch-action: none; }
 .mouse-surface[aria-disabled="true"] { opacity: .5; }
 .mouse-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 10px; }
-.mouse-buttons button { height: 58px; padding: 0 4px; font-size: 15px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.mouse-buttons button { height: 58px; padding: 0 4px; font-size: 15px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .mouse-buttons button.holding { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 dialog { width: min(480px, calc(100% - 24px)); max-height: calc(100svh - 40px); padding: 22px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 22px; }
 dialog::backdrop { background: #05100c80; }

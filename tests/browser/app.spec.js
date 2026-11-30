@@ -83,6 +83,26 @@ test('two fingers on the pad scroll without moving the pointer or clicking', asy
   expect(packets.every(p => p[0] === 0 && p[1] === 0 && p[3] === 0)).toBe(true);
 });
 
+test('right click fires while a finger remains on the pad', async ({ page }) => {
+  await setup(page); await connect(page);
+  await page.locator('#mouse-panel summary').click();
+  await page.evaluate(() => {
+    const pad = document.getElementById('mouse-pad');
+    const right = document.getElementById('mouse-right');
+    pad.setPointerCapture = () => {};
+    const fire = (element, type, pointerId, x, y) => element.dispatchEvent(new PointerEvent(type,
+      { bubbles: true, pointerId, button: 0, clientX: x, clientY: y }));
+    fire(pad, 'pointerdown', 31, 100, 100);
+    fire(right, 'pointerdown', 32, 200, 20);
+    fire(pad, 'pointermove', 31, 140, 120);
+    fire(pad, 'pointerup', 31, 140, 120);
+  });
+  await expect.poll(() => page.evaluate(() => bleMock.mousePackets.some(p => p[3] === 2))).toBe(true);
+  const packets = await page.evaluate(() => bleMock.mousePackets);
+  expect(packets.filter(p => p[3] === 2)).toHaveLength(1);
+  expect(packets.some(p => p[0] || p[1])).toBe(true);
+});
+
 test('Chrome opens without text and never sends a nonempty body', async ({ page }) => {
   await setup(page); await connect(page);
   await expect(page.locator('#send')).toBeDisabled(); await page.locator('#chrome').click(); await finish(page);

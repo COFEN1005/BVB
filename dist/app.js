@@ -234,7 +234,11 @@ function releaseLeft(event) {
 }
 for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) leftButton.addEventListener(name, releaseLeft);
 leftButton.addEventListener('click', event => { if (event.detail === 0) mouseAction(1); });
-$('mouse-right').addEventListener('click', () => mouseAction(2));
+const rightButton = $('mouse-right');
+rightButton.addEventListener('pointerdown', event => {
+  if (event.button === 0) mouseAction(2);
+});
+rightButton.addEventListener('click', event => { if (event.detail === 0) mouseAction(2); });
 mousePanel.addEventListener('toggle', updateMouse);
 document.addEventListener('visibilitychange', updateMouse);
 update();
