@@ -5,7 +5,7 @@ export const CAPS = '7f510004-6f3b-4f37-9d9a-6c7f5f11b001';
 export const MAX_BYTES = 4096;
 export const CHUNK = 13;
 export const GOOGLE = 'https://www.google.com/search?q=';
-export const OP = Object.freeze({ open: 1, search: 2, legacy: 3 });
+export const OP = Object.freeze({ open: 1, search: 2, legacy: 3, generic: 4 });
 export const defaults = Object.freeze({ os: '', layout: '', target: 'search', theme: '',
   phraseEnabled: true, phrase: 'クロームを開いて', enter: true, reverseScroll: false,
   shortcutMs: 500, launchMs: 2000, focusMs: 350, keyMs: 12 });
@@ -16,7 +16,7 @@ export function settingsFrom(value) {
   const s = { ...defaults };
   if (!value || typeof value !== 'object') return s;
   for (const [key, values] of Object.entries({ os: ['windows', 'mac'], layout: ['us', 'jis'],
-    target: ['search', 'legacy'], theme: ['light', 'dark'] })) {
+    target: ['search', 'legacy', 'generic'], theme: ['light', 'dark'] })) {
     if (values.includes(value[key])) s[key] = value[key];
   }
   for (const key of ['enter', 'phraseEnabled', 'reverseScroll']) if (typeof value[key] === 'boolean') s[key] = value[key];
@@ -59,10 +59,26 @@ export function legacyBytes(text, os) {
   }
   return Uint8Array.from(bytes);
 }
+export function genericBytes(text, os) {
+  if (os !== 'windows') throw new Error('汎用版はWindows専用です');
+  assertUnicode(text);
+  const bytes = [];
+  for (const c of text.replace(/\r\n?/g, '\n')) {
+    const code = c.codePointAt(0);
+    if (code < 32 && code !== 9 && code !== 10 || code === 127) throw new Error('制御文字は送信できません');
+    if (code < 128) bytes.push(code);
+    else {
+      if (code > 0xffff) throw new Error('汎用版では絵文字などU+FFFFを超える文字は送信できません');
+      bytes.push(0x1e, ...new TextEncoder().encode(code.toString(16).toUpperCase().padStart(4, '0')), 59);
+    }
+  }
+  return Uint8Array.from(bytes);
+}
 export function payloadFor(kind, text, os) {
   if (kind === 'open') return new Uint8Array();
   if (!text.trim()) return new Uint8Array();
-  return kind === 'search' ? new TextEncoder().encode(searchURL(text)) : legacyBytes(text, os);
+  if (kind === 'search') return new TextEncoder().encode(searchURL(text));
+  return kind === 'generic' ? genericBytes(text, os) : legacyBytes(text, os);
 }
 export function normalizePhrase(text) {
   return text.normalize('NFKC').replace(/\s+/gu, '').replace(/[。、，,.!！?？]+$/u, '').toLocaleLowerCase('ja');
@@ -73,9 +89,9 @@ export function isPhrase(text, settings) {
 export function totalWireBytes(length) { return length + 25 + Math.ceil(length / CHUNK) * 7; }
 export function parseCaps(value) {
   const b = new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
-  if (b.length !== 16 || String.fromCharCode(...b.slice(0, 4)) !== 'BVB2' || b[4] !== 7 || value.getUint16(6, true) !== MAX_BYTES)
+  if (b.length !== 16 || String.fromCharCode(...b.slice(0, 4)) !== 'BVB2' || (b[4] !== 7 && b[4] !== 15) || value.getUint16(6, true) !== MAX_BYTES)
     throw new Error('対応ファームウェアへ更新してください');
-  return { state: b[5], boot: value.getUint32(8, true), lastId: value.getUint32(12, true) };
+  return { features: b[4], state: b[5], boot: value.getUint32(8, true), lastId: value.getUint32(12, true) };
 }
 export function makeHeader(id, kind, settings, size) {
   const b = new Uint8Array(20), v = new DataView(b.buffer);
@@ -89,8 +105,8 @@ export function makeHeader(id, kind, settings, size) {
 // USB allowance and Alt+X conversion pauses. No retry on expiry.
 export function completionMs(kind, bytes, s) {
   let reports = bytes.length + (s.enter ? 1 : 0), conversionMs = 0;
-  if (kind === 'legacy') for (const b of bytes) if (b === 0x1e) conversionMs += 700;
-  const setup = kind === 'legacy' ? 0 : s.launchMs + 4 * s.shortcutMs + 2 * s.focusMs + 30 * (s.keyMs + 300);
+  if (kind === 'legacy' || kind === 'generic') for (const b of bytes) if (b === 0x1e) conversionMs += 700;
+  const setup = kind === 'legacy' || kind === 'generic' ? 0 : s.launchMs + 4 * s.shortcutMs + 2 * s.focusMs + 30 * (s.keyMs + 300);
   return 15000 + setup + reports * (s.keyMs + 300) + conversionMs;
 }
 

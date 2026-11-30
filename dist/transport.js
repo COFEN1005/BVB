@@ -33,7 +33,7 @@ export class Bridge {
       this.capability = await bounded(service.getCharacteristic(CAPS));
       const caps = parseCaps(await bounded(this.capability.readValue()));
       if (caps.state) throw new Error('ESP32が処理中です。後で再接続してください');
-      this.boot = caps.boot; this.lastId = caps.lastId;
+      this.boot = caps.boot; this.lastId = caps.lastId; this.features = caps.features;
       phase = 'ESP32の通知設定';
       this.status = await bounded(service.getCharacteristic(STATUS));
       this.listener = event => this.receive(event.target.value);
@@ -66,7 +66,7 @@ export class Bridge {
     this.pending?.reject(new Error('切断されました。結果不明です'));
     if (this.status && this.listener) this.status.removeEventListener('characteristicvaluechanged', this.listener);
     if (this.device && this.disconnectListener) this.device.removeEventListener('gattserverdisconnected', this.disconnectListener);
-    this.writer = null; this.status = null; this.mouse = null; this.key = null;
+    this.writer = null; this.status = null; this.mouse = null; this.key = null; this.features = 0;
     this.onState();
   }
   disconnect() { this.device?.gatt.disconnect(); this.disconnected(); }
@@ -112,6 +112,7 @@ export class Bridge {
   async execute(kind, bytes, settings) {
     if (!this.ready || this.busy) throw new Error('未接続または処理中です');
     if (!['windows', 'mac'].includes(settings.os) || !['us', 'jis'].includes(settings.layout)) throw new Error('設定でPCを選択してください');
+    if (kind === 'generic' && (settings.os !== 'windows' || !(this.features & 8))) throw new Error('汎用版にはWindowsと更新したESP32スケッチが必要です');
     if (bytes.length > MAX_BYTES || (kind === 'open' ? bytes.length !== 0 : bytes.length === 0)) throw new Error('送信容量を確認してください');
     this.busy = true; this.onState();
     let timer;

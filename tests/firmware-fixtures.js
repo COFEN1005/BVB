@@ -5,7 +5,8 @@ for (const [name, kind, text, os] of [
   ['search-win', 'search', '日本語 abc :/?=% 😀\n次', 'windows'],
   ['search-mac', 'search', '日本語 abc :/?=% 😀\n次', 'mac'],
   ['max', 'search', 'a'.repeat(4096 - GOOGLE.length), 'windows'],
-  ['legacy', 'legacy', 'a漢😀\n', 'windows'], ['open', 'open', 'ignored', 'mac']
+  ['legacy', 'legacy', 'a漢😀\n', 'windows'],
+  ['generic', 'generic', 'a漢カ\n', 'windows'], ['open', 'open', 'ignored', 'mac']
 ]) {
   const bytes = payloadFor(kind, text, os);
   const frames = [makeHeader(1, kind, { ...defaults, os, layout: 'jis' }, bytes.length)];

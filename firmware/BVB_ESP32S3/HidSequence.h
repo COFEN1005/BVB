@@ -9,10 +9,10 @@ template<class Sink> bool runHid(const Request &r, Sink &s) {
   struct Release { Sink &sink; ~Release() { sink.release(); } } guard{s};
   s.release();
   const auto primary = r.os == Windows ? Control : GUI;
-  if (r.op == Legacy && r.os == Windows) {
+  if ((r.op == Legacy || r.op == Generic) && r.os == Windows) {
     bool unicode = false;
     for (size_t i = 0; i < r.length; ++i) if (r.data[i] == 0x1e) { unicode = true; break; }
-    // Preserve upstream's IME-off fix for legacy Unicode input only.
+    // Unicode entry needs the target PC's IME off before HID key sequences.
     if (unicode && !s.imeOff()) return false;
   }
   if (r.op == Open || r.op == Search) {
@@ -25,10 +25,16 @@ template<class Sink> bool runHid(const Request &r, Sink &s) {
     if (!s.chord(primary, 'l') || !s.pause(r.focusMs)) return false;
   }
   for (size_t i = 0; i < r.length; ++i) {
-    if (r.op == Legacy && r.data[i] == 0x1e) {
-      if (!s.character('U') || !s.character('+')) return false;
-      while (++i < r.length && r.data[i] != ';') if (!s.character(r.data[i])) return false;
-      if (!s.pause(60) || !s.chord(Alt, 'x') || !s.pause(250)) return false;
+    if ((r.op == Legacy || r.op == Generic) && r.data[i] == 0x1e) {
+      if (r.op == Legacy) {
+        if (!s.character('U') || !s.character('+')) return false;
+        while (++i < r.length && r.data[i] != ';') if (!s.character(r.data[i])) return false;
+        if (!s.pause(60) || !s.chord(Alt, 'x') || !s.pause(250)) return false;
+      } else {
+        uint32_t code = 0;
+        while (++i < r.length && r.data[i] != ';') code = (code << 4) | hexNumber(r.data[i]);
+        if (!s.unicodeHex(code)) return false;
+      }
     } else if (!s.character(r.data[i])) return false;
   }
   return !r.enter || s.enter();

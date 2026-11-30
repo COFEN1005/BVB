@@ -11,7 +11,7 @@ export function installFakeBLE(options = {}) {
   }
   function finish() { state = 0; notify(2, current.id); }
   const capability = { readValue: async () => {
-    const b = Uint8Array.from([66,86,66,50,7,state,0,16,1,0,0,0,0,0,0,0]);
+    const b = Uint8Array.from([66,86,66,50,options.noGeneric ? 7 : 15,state,0,16,1,0,0,0,0,0,0,0]);
     new DataView(b.buffer).setUint32(12, lastId, true); return new DataView(b.buffer);
   }};
   const writer = { writeValueWithResponse: async bytes => {

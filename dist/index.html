@@ -30,6 +30,7 @@
     </section>
     <div class="options"><label class="enter-option"><input id="enter" type="checkbox" checked role="switch"><span class="switch" aria-hidden="true"></span>Enter</label></div>
     <div class="actions"><button id="chrome" class="secondary" type="button" disabled>Chrome</button><button id="send" class="primary" type="button" disabled>送信<span aria-hidden="true">↗</span></button></div>
+    <p id="generic-hint" class="hint" hidden>汎用版を使うにはESP32スケッチの更新が必要です。</p>
     <button id="pc-backspace" class="secondary pc-backspace" type="button" disabled>⌫ PCでBackspace</button>
     <p id="backspace-hint" class="hint" hidden>Backspaceを使うにはESP32スケッチの更新が必要です。</p>
     <p id="message" role="status" aria-live="polite"></p>
@@ -56,8 +57,9 @@
         <label class="field">テーマ<select id="theme"><option value="light">ライト</option><option value="dark">ダーク</option></select></label>
         <label class="field">スクロール方向を逆にする<input id="reverse-scroll" type="checkbox"></label>
         <p class="hint">初期設定は指を上へ動かすと画面が下へ、下へ動かすと画面が上へスクロールします。</p>
-        <label class="field">送信先<select id="target"><option value="search">Chrome検索</option><option value="legacy">従来入力</option></select></label>
+        <label class="field">送信先<select id="target"><option value="search">Chrome検索</option><option value="generic">汎用版（Windows）</option><option value="legacy">従来入力</option></select></label>
         <p class="hint">Chrome検索はGoogle検索URLを入力します。EnterがOFFのときは、日本語の生テキストではなくURLがアドレスバーに残ります。</p>
+        <p class="hint">汎用版はPCで選択中のDiscordなどへ入力します。Windowsのレジストリ「HKEY_CURRENT_USER\Control Panel\Input Method」に文字列値「EnableHexNumpad」=「1」を設定し、PCを再起動してください。アプリによって動作差があります。絵文字などU+FFFFを超える文字は対象外です。</p>
         <p class="hint">従来入力は選択中のアプリへ入力します。日本語はWindowsのWord・Alt+X対応メモ帳向けです。Chromeには使用できません。MacはASCIIのみです。</p>
         <div class="separator"></div>
         <label class="field">合言葉を使う<input id="phrase-enabled" type="checkbox"></label>

@@ -32,6 +32,11 @@ test('open never includes text; legacy remains Windows Alt+X only for Unicode', 
   assert.equal(new TextDecoder().decode(payloadFor('legacy', 'abc\r\n', 'mac')), 'abc\n');
   for (const c of ['\x00', '\x1b', '\x1e', '\x7f']) assert.throws(() => payloadFor('legacy', c, 'windows'), /制御文字/);
 });
+test('generic Windows input encodes BMP characters and rejects unsupported input', () => {
+  assert.deepEqual([...payloadFor('generic', 'a漢カ\n', 'windows')], [97, 30, 54, 70, 50, 50, 59, 30, 51, 48, 65, 66, 59, 10]);
+  assert.throws(() => payloadFor('generic', '漢', 'mac'), /Windows専用/);
+  assert.throws(() => payloadFor('generic', '😀', 'windows'), /U\+FFFF/);
+});
 test('phrase normalization only triggers whole input, including width and punctuation', () => {
   assert.equal(normalizePhrase(' ｸﾛｰﾑ を 開いて。！ '), normalizePhrase(defaults.phrase));
   assert.equal(isPhrase('クロームを開いて。', defaults), true);
@@ -68,10 +73,12 @@ test('protocol header specifies operation, PC OS, layout, ID and exact byte size
   assert.equal(b.length, 20); assert.deepEqual([...b.slice(0, 10)], [177,2,120,86,52,18,2,1,1,1]);
   assert.equal(new DataView(b.buffer).getUint16(10, true), 4096);
   assert.equal(makeHeader(1, 'open', defaults, 0)[8], 0);
+  assert.equal(makeHeader(2, 'generic', { ...defaults, os: 'windows' }, 3)[6], 4);
 });
 test('capabilities must match version, features, and payload capacity', () => {
   const b = Uint8Array.from([66,86,66,50,7,0,0,16,1,0,0,0,12,0,0,0]);
-  assert.deepEqual(parseCaps(new DataView(b.buffer)), { state: 0, boot: 1, lastId: 12 });
+  assert.deepEqual(parseCaps(new DataView(b.buffer)), { features: 7, state: 0, boot: 1, lastId: 12 });
+  b[4] = 15; assert.equal(parseCaps(new DataView(b.buffer)).features, 15);
   b[4] = 1; assert.throws(() => parseCaps(new DataView(b.buffer)), /更新/);
 });
 test('HID wait scales with byte count, delays and Alt+X; it exceeds five seconds', () => {

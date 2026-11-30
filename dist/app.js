@@ -30,7 +30,9 @@ function update() {
   $('capacity').classList.toggle('over', !!error || size > MAX_BYTES);
   const blocked = !bridge.ready || bridge.busy || !configured() || composing;
   $('chrome').disabled = blocked;
-  $('send').disabled = blocked || !!error || size === 0 || size > MAX_BYTES;
+  const genericUnavailable = settings.target === 'generic' && bridge.ready && !(bridge.features & 8);
+  $('send').disabled = blocked || genericUnavailable || !!error || size === 0 || size > MAX_BYTES;
+  $('generic-hint').hidden = !genericUnavailable;
   $('clear').disabled = bridge.busy || !text;
   $('enter').disabled = bridge.busy;
   $('settings-fields').disabled = bridge.busy;

@@ -23,6 +23,17 @@ test('Backspace uses its own optional BLE characteristic', async () => {
   assert.equal(older.key, undefined);
   await assert.rejects(older.sendBackspace(), /送信できません/);
 });
+test('generic input requires the new firmware feature before any BLE write', async () => {
+  const old = installFakeBLE({ noGeneric: true }), bridge = new Bridge(() => {}, () => {});
+  await bridge.connect();
+  await assert.rejects(bridge.execute('generic', payloadFor('generic', '漢', 'windows'), s), /更新/);
+  assert.equal(old.frames.length, 0);
+  bridge.disconnect();
+  const current = installFakeBLE(), updated = new Bridge(() => {}, () => {});
+  await updated.connect();
+  await updated.execute('generic', payloadFor('generic', '漢', 'windows'), s);
+  assert.equal(current.operations[0].op, 4);
+});
 test('acceptance and completion are separate; busy rejects double taps and interleaving', async () => {
   const mock = installFakeBLE({ hold: true }), progress = [], b = new Bridge(() => {}, x => progress.push(x));
   await b.connect(); const work = b.execute('open', new Uint8Array(), s);

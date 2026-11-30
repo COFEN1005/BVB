@@ -52,7 +52,7 @@ void notifyStatus(uint8_t event, uint32_t id, uint8_t reason) {
 bvb::Protocol protocol(notifyStatus);
 
 void publishCaps() {
-  uint8_t value[16] = {'B', 'V', 'B', '2', 7, uint8_t(protocol.state), 0, 16};
+  uint8_t value[16] = {'B', 'V', 'B', '2', 15, uint8_t(protocol.state), 0, 16};
   bvb::put32(value+8, bootId); bvb::put32(value+12, protocol.highWater);
   portENTER_CRITICAL(&capsMux);
   memcpy(capsSnapshot, value, sizeof(value));
@@ -187,6 +187,29 @@ public:
     const bool ok = Keyboard.pressRaw(0x91) != 0;
     const bool held = pause(25); release();
     return ok && held && pause(120);
+  }
+  bool unicodeHex(uint32_t code) {
+    if (!pause(0)) return false;
+    release();
+    if (!Keyboard.pressRaw(0xe2)) return false; // left Alt
+    auto tap = [&](uint8_t usage) {
+      if (!pause(15) || !Keyboard.pressRaw(usage) || !pause(15)) return false;
+      Keyboard.releaseRaw(usage); // keep Alt held
+      return pause(interval_);
+    };
+    if (!tap(0x57)) { release(); return false; } // numeric keypad +
+    char digits[4];
+    for (int i = 3; i >= 0; --i) {
+      const uint8_t nibble = code & 15;
+      digits[i] = nibble < 10 ? '0' + nibble : 'A' + nibble - 10;
+      code >>= 4;
+    }
+    for (char digit : digits) {
+      const uint8_t usage = bvb::asciiKey(digit, jis_).usage;
+      if (!usage || !tap(usage)) { release(); return false; }
+    }
+    release(); // releasing Alt commits the Unicode character
+    return pause(200);
   }
   bool chord(bvb::Modifier modifier, uint8_t key) {
     if (!pause(0)) return false;

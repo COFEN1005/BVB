@@ -184,6 +184,24 @@ test('legacy keeps Alt+X off Chrome search and rejects Mac Unicode', async ({ pa
   await page.getByRole('button', { name: '保存', exact: true }).click();
   await expect(page.locator('#send')).toBeDisabled(); await expect(page.locator('#capacity')).toContainText('Windows専用');
 });
+test('generic Windows mode sends to the focused app without a Chrome URL', async ({ page }) => {
+  await setup(page, {}, { target: 'generic' }); await connect(page);
+  await page.locator('#text').fill('漢カabc');
+  await page.locator('#send').click(); await finish(page);
+  const [operation] = await page.evaluate(() => bleMock.operations);
+  expect(operation.op).toBe(4);
+  expect(operation.bytes).toEqual([30,54,70,50,50,59,30,51,48,65,66,59,97,98,99]);
+  await page.locator('#text').fill('😀');
+  await expect(page.locator('#send')).toBeDisabled();
+  await expect(page.locator('#capacity')).toContainText('U+FFFF');
+});
+test('generic mode on older firmware remains unavailable without blocking Chrome', async ({ page }) => {
+  await setup(page, { noGeneric: true }, { target: 'generic' }); await connect(page);
+  await page.locator('#text').fill('漢');
+  await expect(page.locator('#send')).toBeDisabled();
+  await expect(page.locator('#generic-hint')).toBeVisible();
+  await expect(page.locator('#chrome')).toBeEnabled();
+});
 
 test('busy survives acceptance; rapid clicks and edited input cannot interrupt', async ({ page }) => {
   await setup(page, { hold: true }); await connect(page); await page.locator('#text').fill('first');

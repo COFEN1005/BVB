@@ -6,7 +6,7 @@
 namespace bvb {
 constexpr size_t MAX_BYTES = 4096;
 constexpr char GOOGLE[] = "https://www.google.com/search?q=";
-enum Operation : uint8_t { Open = 1, Search = 2, Legacy = 3 };
+enum Operation : uint8_t { Open = 1, Search = 2, Legacy = 3, Generic = 4 };
 enum OS : uint8_t { Windows = 1, Mac = 2 };
 enum State : uint8_t { Idle, Receiving, Queued, Executing };
 enum Event : uint8_t { Accepted = 1, Done = 2, Error = 3 };
@@ -46,10 +46,10 @@ inline bool validPayload(const Request &r) {
         if (!hex(r.data[i]) || ++digits > 6) return false;
         code = (code << 4) | hexNumber(r.data[i]);
       }
-      if (i == r.length || digits < 4 || code < 128 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return false;
+      if (i == r.length || digits < 4 || code < 128 || code > (r.op == Generic ? 0xffffu : 0x10ffffu) || (code >= 0xd800 && code <= 0xdfff)) return false;
     } else if (c >= 127 || (c < 32 && c != '\n' && c != '\t')) return false;
   }
-  return true;
+  return r.op != Generic || r.os == Windows;
 }
 
 // Used only by the Arduino loop task. BLE callbacks enqueue packets; they never
@@ -68,7 +68,7 @@ public:
       const uint32_t id = u32(p + 2);
       if (id <= highWater) { error(id, Duplicate); return; }
       if (state != Idle) { error(id, Busy); return; }
-      if (p[1] != 2 || p[6] < Open || p[6] > Legacy || (p[7] != Windows && p[7] != Mac) || p[8] > 1 || p[9] > 1 ||
+      if (p[1] != 2 || p[6] < Open || p[6] > Generic || (p[7] != Windows && p[7] != Mac) || (p[6] == Generic && p[7] != Windows) || p[8] > 1 || p[9] > 1 ||
           u16(p+12) < 200 || u16(p+12) > 5000 || u16(p+14) < 500 || u16(p+14) > 15000 ||
           u16(p+16) < 100 || u16(p+16) > 5000 || u16(p+18) < 8 || u16(p+18) > 100) { error(id, Format); return; }
       const uint16_t len = u16(p+10);

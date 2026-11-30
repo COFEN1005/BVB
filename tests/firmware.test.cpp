@@ -20,6 +20,7 @@ void feed(Protocol &p, const Frame &f, uint32_t t = 1) { p.receive(f.data(), f.s
 struct Sink {
   std::string text;
   std::vector<std::string> actions;
+  std::vector<uint32_t> unicodeCodes;
   int enters = 0, releases = 0, steps = 0, imeOffs = 0, cancelAfter = 100000;
   bool next() { return ++steps < cancelAfter; }
   bool pause(uint32_t) { return next(); }
@@ -28,6 +29,7 @@ struct Sink {
   bool character(uint8_t c) { text += char(c); return next(); }
   bool enter() { ++enters; return next(); }
   bool imeOff() { ++imeOffs; return next(); }
+  bool unicodeHex(uint32_t code) { unicodeCodes.push_back(code); return next(); }
 };
 int main() {
   // Expected physical HID usages for : / ? = % on US and Japanese JIS hosts.
@@ -39,7 +41,7 @@ int main() {
     for (int c=32; c<=126; ++c) assert(asciiKey(c,jis).usage != 0);
     assert(asciiKey('_',jis).usage == (jis ? 0x87 : 0x2d));
   }
-  for (const char *name : {"search-win", "search-mac", "max", "legacy", "open"}) {
+  for (const char *name : {"search-win", "search-mac", "max", "legacy", "generic", "open"}) {
     Protocol p(notify); auto frames = fixture(name); replies.clear();
     for (const auto &f : frames) feed(p, f);
     assert(p.state == Queued && replies.size() == 1 && std::get<0>(replies[0]) == Accepted);
@@ -50,7 +52,7 @@ int main() {
     for (bool enter : {false, true}) {
       auto r = p.request; if (r.op != Open) r.enter = enter;
       Sink sink; assert(runHid(r, sink)); assert(sink.releases == 2);
-      if (r.op != Legacy) {
+      if (r.op == Open || r.op == Search) {
         assert(sink.imeOffs == 0);
         const bool win = r.os == Windows;
         assert(sink.actions[0] == (win ? "2:r" : "2: "));
@@ -62,10 +64,14 @@ int main() {
         }
         assert(sink.text == expected);
         assert(sink.enters == (r.op == Search && enter ? 2 : 1));
-      } else {
+      } else if (r.op == Legacy) {
         assert(sink.imeOffs == 1);
         assert(sink.text == "aU+6F22U+1F600\n"); assert(sink.enters == int(enter));
         assert(sink.actions == std::vector<std::string>({"1:x", "1:x"}));
+      } else {
+        assert(r.op == Generic && sink.imeOffs == 1);
+        assert(sink.text == "a\n" && sink.enters == int(enter));
+        assert(sink.unicodeCodes == std::vector<uint32_t>({0x6f22, 0x30ab}));
       }
       for (int cancel = 1; cancel <= sink.steps; ++cancel) {
         Sink interrupted; interrupted.cancelAfter = cancel;
@@ -87,6 +93,7 @@ int main() {
   { Protocol p(notify); feed(p,f[0]); p.disconnected(); feed(p,f[1]); assert(p.state==Idle); }
   { Protocol p(notify); auto bad=f[0]; bad[10]=1; bad[11]=16; feed(p,bad); assert(p.state==Idle && std::get<2>(replies.back())==Size); }
   { Protocol p(notify); auto bad=f[0]; bad[6]=255; feed(p,bad); assert(p.highWater==0); }
+  { Protocol p(notify); auto bad=fixture("generic")[0]; bad[7]=Mac; feed(p,bad); assert(p.highWater==0); }
   { Protocol p(notify); Frame old={0xa1,1,0,5,0,0,0,1}; feed(p,old); assert(p.state==Idle); }
   for (std::string bad : {"chrome", "https://www.google.com/search?q=%GG", "https://www.google.com/search?q=a\n", "https://evil.test/?q=a"}) {
     Request r; r.op=Search; r.length=bad.size(); memcpy(r.data,bad.data(),r.length); assert(!validPayload(r));
