@@ -9,6 +9,20 @@ test('old firmware receives zero writes', async () => {
   await assert.rejects(b.connect(), /更新/);
   assert.equal(mock.frames.length, 0); assert.equal(b.ready, false);
 });
+test('Backspace uses its own optional BLE characteristic', async () => {
+  const mock = installFakeBLE(), bridge = new Bridge(() => {}, () => {});
+  await bridge.connect();
+  await bridge.sendBackspace();
+  assert.deepEqual(mock.keyPackets, [[1]]);
+  assert.equal(mock.frames.length, 0);
+  assert.equal(mock.mousePackets.length, 0);
+  bridge.disconnect();
+  const older = new Bridge(() => {}, () => {});
+  installFakeBLE({ noKey: true });
+  await older.connect();
+  assert.equal(older.key, undefined);
+  await assert.rejects(older.sendBackspace(), /送信できません/);
+});
 test('acceptance and completion are separate; busy rejects double taps and interleaving', async () => {
   const mock = installFakeBLE({ hold: true }), progress = [], b = new Bridge(() => {}, x => progress.push(x));
   await b.connect(); const work = b.execute('open', new Uint8Array(), s);

@@ -129,6 +129,24 @@ test('right click fires while a finger remains on the pad', async ({ page }) => 
   expect(packets.some(p => p[0] || p[1])).toBe(true);
 });
 
+test('PC Backspace button is outside mouse controls and uses the key characteristic', async ({ page }) => {
+  await setup(page); await connect(page);
+  const button = page.locator('#pc-backspace');
+  await expect(button).toBeEnabled();
+  expect(await page.evaluate(() => document.getElementById('mouse-panel').contains(document.getElementById('pc-backspace')))).toBe(false);
+  await button.click();
+  await expect.poll(() => page.evaluate(() => bleMock.keyPackets.length)).toBe(1);
+  expect(await page.evaluate(() => bleMock.keyPackets[0])).toEqual([1]);
+  expect(await page.evaluate(() => bleMock.operations.length)).toBe(0);
+});
+
+test('older firmware leaves PC Backspace disabled while text remains available', async ({ page }) => {
+  await setup(page, { noKey: true }); await connect(page);
+  await expect(page.locator('#pc-backspace')).toBeDisabled();
+  await page.locator('#text').fill('hello');
+  await expect(page.locator('#send')).toBeEnabled();
+});
+
 test('Chrome opens without text and never sends a nonempty body', async ({ page }) => {
   await setup(page); await connect(page);
   await expect(page.locator('#send')).toBeDisabled(); await page.locator('#chrome').click(); await finish(page);

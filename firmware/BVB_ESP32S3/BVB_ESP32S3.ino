@@ -28,13 +28,14 @@ static constexpr char WRITE_UUID[] = "7f510002-6f3b-4f37-9d9a-6c7f5f11b001";
 static constexpr char STATUS_UUID[] = "7f510003-6f3b-4f37-9d9a-6c7f5f11b001";
 static constexpr char CAPS_UUID[] = "7f510004-6f3b-4f37-9d9a-6c7f5f11b001";
 static constexpr char MOUSE_UUID[] = "7f510005-6f3b-4f37-9d9a-6c7f5f11b001";
+static constexpr char KEY_UUID[] = "7f510006-6f3b-4f37-9d9a-6c7f5f11b001";
 
 USBHIDKeyboard Keyboard;
 USBHIDMouse Mouse;
 BLECharacteristic *statusCharacteristic = nullptr;
 std::atomic<uint32_t> generation{0};
 std::atomic<bool> connected{false}, overflowed{false}, usbInterrupted{false}, executing{false};
-struct Packet { uint32_t generation; bool duringExecution; bool mouse; uint8_t length; uint8_t data[20]; };
+struct Packet { uint32_t generation; bool duringExecution; bool mouse; bool key; uint8_t length; uint8_t data[20]; };
 QueueHandle_t packetQueue;
 uint32_t bootId, observedGeneration = 0, requestGeneration = 0;
 uint8_t capsSnapshot[16] = {};
@@ -90,6 +91,17 @@ class MouseCallbacks : public BLECharacteristicCallbacks {
     if (packet.data[3] <= 4 && xQueueSend(packetQueue, &packet, 0) != pdTRUE) overflowed.store(true);
   }
 };
+class KeyCallbacks : public BLECharacteristicCallbacks {
+  void onWrite(BLECharacteristic *characteristic) override {
+    if (!connected.load() || executing.load()) return;
+    const String value = characteristic->getValue();
+    if (value.length() != 1 || uint8_t(value[0]) != 1) return;
+    Packet packet{};
+    packet.generation = generation.load();
+    packet.key = true;
+    if (xQueueSend(packetQueue, &packet, 0) != pdTRUE) overflowed.store(true);
+  }
+};
 class ServerCallbacks : public BLEServerCallbacks {
   void onConnect(BLEServer *) override { connected.store(true); }
   void onDisconnect(BLEServer *) override { connected.store(false); generation.fetch_add(1); }
@@ -110,6 +122,13 @@ void serviceTransport() {
   // Bounded work prevents a flooding peer from starving cancellation checks.
   for (int i = 0; i < 16 && xQueueReceive(packetQueue, &packet, 0) == pdTRUE; ++i) {
     if (!connected.load() || packet.generation != generation.load()) continue;
+    if (packet.key) {
+      if (executing.load() || protocol.state != bvb::Idle || !tud_mounted() || tud_suspended()) continue;
+      Keyboard.pressRaw(0x2a); // USB HID Backspace usage
+      delay(15);
+      Keyboard.releaseAll();
+      continue;
+    }
     if (packet.mouse) {
       if (executing.load() || protocol.state != bvb::Idle || !tud_mounted() || tud_suspended()) continue;
       const auto x = static_cast<int8_t>(packet.data[0]);
@@ -210,6 +229,8 @@ void setup() {
   caps->setCallbacks(new CapabilityCallbacks()); caps->setValue(capsSnapshot, sizeof(capsSnapshot));
   auto *mouse = service->createCharacteristic(MOUSE_UUID, BLECharacteristic::PROPERTY_WRITE);
   mouse->setCallbacks(new MouseCallbacks());
+  auto *key = service->createCharacteristic(KEY_UUID, BLECharacteristic::PROPERTY_WRITE);
+  key->setCallbacks(new KeyCallbacks());
   service->start();
   BLEAdvertising *advertising = BLEDevice::getAdvertising();
   advertising->addServiceUUID(SERVICE_UUID); advertising->setScanResponse(true);

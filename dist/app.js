@@ -38,6 +38,9 @@ function update() {
   $('connect').classList.toggle('connected', bridge.ready);
   $('connection-label').textContent = bridge.connecting ? '接続中' : bridge.busy ? '処理中' : bridge.ready ? '接続済み' : '未接続';
   $('connect').setAttribute('aria-label', bridge.ready ? 'ESP32から切断' : 'ESP32に接続');
+  $('pc-backspace').disabled = !bridge.ready || !bridge.key || bridge.busy || !!bridge.keyWrite || document.hidden;
+  $('pc-backspace').title = bridge.ready && !bridge.key ? 'Backspaceには更新したESP32スケッチが必要です' : '';
+  $('backspace-hint').hidden = !bridge.ready || !!bridge.key;
   updateMouse();
 }
 async function execute(kind) {
@@ -77,6 +80,19 @@ $('send').addEventListener('click', () => {
   }
   void execute(settings.target);
 });
+async function sendBackspace() {
+  if ($('pc-backspace').disabled) return;
+  $('pc-backspace').disabled = true;
+  try {
+    await bridge.sendBackspace();
+    message('PCへBackspaceを送信しました');
+  } catch (error) { message(error.message || 'Backspaceを送信できませんでした', true); }
+  update();
+}
+const backspaceButton = $('pc-backspace');
+backspaceButton.addEventListener('pointerdown', event => { if (event.button === 0) void sendBackspace(); });
+backspaceButton.addEventListener('click', event => { if (event.detail === 0) void sendBackspace(); });
+backspaceButton.addEventListener('contextmenu', event => event.preventDefault());
 $('clear').addEventListener('click', () => { $('text').value = ''; message(''); update(); schedulePhrase(); $('text').focus(); });
 $('enter').checked = settings.enter;
 $('enter').addEventListener('change', () => { settings.enter = $('enter').checked; save(); });

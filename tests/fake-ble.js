@@ -1,6 +1,6 @@
 // Deterministic GATT double. It models wire notifications, never PC/OS success.
 export function installFakeBLE(options = {}) {
-  const frames = [], operations = [], mousePackets = [];
+  const frames = [], operations = [], mousePackets = [], keyPackets = [];
   let lastId = 0, state = 0, current;
   const status = new EventTarget();
   status.startNotifications = async () => status;
@@ -29,6 +29,8 @@ export function installFakeBLE(options = {}) {
   }};
   const mouse = { uuid: '7f510005-6f3b-4f37-9d9a-6c7f5f11b001',
     writeValueWithResponse: async bytes => mousePackets.push([...new Uint8Array(bytes)]) };
+  const key = { uuid: '7f510006-6f3b-4f37-9d9a-6c7f5f11b001',
+    writeValueWithResponse: async bytes => keyPackets.push([...new Uint8Array(bytes)]) };
   const service = { getCharacteristic: async uuid => {
     if (uuid.startsWith('7f510004')) {
       if (options.old) throw new DOMException('Missing capability', 'NotFoundError');
@@ -39,6 +41,10 @@ export function installFakeBLE(options = {}) {
       if (options.noMouse) throw new DOMException('Missing mouse', 'NotFoundError');
       return mouse;
     }
+    if (uuid.startsWith('7f510006')) {
+      if (options.noKey) throw new DOMException('Missing key', 'NotFoundError');
+      return key;
+    }
     return writer;
   }};
   const device = new EventTarget();
@@ -48,6 +54,6 @@ export function installFakeBLE(options = {}) {
   };
   const bluetooth = { requestDevice: async () => device };
   Object.defineProperty(navigator, 'bluetooth', { value: bluetooth, configurable: true });
-  globalThis.bleMock = { frames, operations, mousePackets, device, status, capability, writer, notify, finish };
+  globalThis.bleMock = { frames, operations, mousePackets, keyPackets, device, status, capability, writer, notify, finish };
   return globalThis.bleMock;
 }
