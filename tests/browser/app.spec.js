@@ -34,6 +34,34 @@ test('disconnected controls, connect and disconnect', async ({ page }) => {
   await expect(page.locator('#connection-label')).toHaveText('未接続');
 });
 
+test('touchpad tap clicks and left button held during pad movement selects text', async ({ page }) => {
+  await setup(page); await connect(page);
+  await page.locator('#mouse-panel summary').click();
+  const pad = page.locator('#mouse-pad');
+  await pad.click();
+  await expect.poll(() => page.evaluate(() => bleMock.mousePackets.length)).toBe(1);
+  expect(await page.evaluate(() => bleMock.mousePackets[0])).toEqual([0, 0, 0, 1]);
+  const left = page.locator('#mouse-left');
+  await page.evaluate(() => {
+    const left = document.getElementById('mouse-left'), pad = document.getElementById('mouse-pad');
+    left.setPointerCapture = pad.setPointerCapture = () => {};
+    const fire = (element, type, pointerId, x, y) => element.dispatchEvent(new PointerEvent(type,
+      { bubbles: true, pointerId, button: 0, clientX: x, clientY: y }));
+    fire(left, 'pointerdown', 11, 10, 10);
+    fire(pad, 'pointerdown', 12, 100, 100);
+    fire(pad, 'pointermove', 12, 160, 140);
+    fire(pad, 'pointerup', 12, 160, 140);
+    fire(left, 'pointerup', 11, 10, 10);
+  });
+  await expect(left).not.toHaveClass(/holding/);
+  await expect.poll(() => page.evaluate(() => bleMock.mousePackets.some(p => p[3] === 4))).toBe(true);
+  const packets = await page.evaluate(() => bleMock.mousePackets);
+  const press = packets.findIndex(p => p[3] === 3), release = packets.findIndex(p => p[3] === 4);
+  expect(press).toBeGreaterThan(0);
+  expect(release).toBeGreaterThan(press);
+  expect(packets.slice(press + 1, release + 1).some(p => p[0] || p[1])).toBe(true);
+});
+
 test('Chrome opens without text and never sends a nonempty body', async ({ page }) => {
   await setup(page); await connect(page);
   await expect(page.locator('#send')).toBeDisabled(); await page.locator('#chrome').click(); await finish(page);

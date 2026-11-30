@@ -49,7 +49,7 @@ export class Bridge {
     } catch (error) {
       this.disconnect();
       if (phase === 'ファームウェアの確認' && error?.name === 'NotFoundError') {
-        throw new Error('ESP32でBVB v2が見つかりません。最新版のスケッチを書き込んでください');
+        throw new Error('ESP32でBVB v2が見つかりません。最新版のスケッチへ更新してください');
       }
       const detail = error?.message || error?.name || (typeof error === 'string' && error) || '';
       throw new Error(detail ? `${phase}に失敗しました（${detail}）` : `${phase}に失敗しました`);

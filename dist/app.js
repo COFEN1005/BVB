@@ -105,8 +105,8 @@ $('settings-form').addEventListener('submit', event => {
   settings = settingsFrom(next); save(); applyTheme(); $('settings').close(); update(); observePhrase();
 });
 
-let moveX = 0, moveY = 0, wheel = 0, mouseFrame = 0, sendingMouse = false;
-const mouseClicks = [];
+let moveX = 0, moveY = 0, wheel = 0, mouseFrame = 0, sendingMouse = false, leftHeld = false;
+const mouseActions = [];
 const mousePanel = $('mouse-panel');
 function canUseMouse() {
   return mousePanel.open && bridge.ready && !!bridge.mouse && !bridge.busy && !document.hidden;
@@ -118,13 +118,30 @@ function updateMouse() {
   $('mouse-left').disabled = $('mouse-right').disabled = !enabled;
   $('mouse-hint').textContent = !bridge.ready ? 'ESP32に接続してください'
     : !bridge.mouse ? 'マウス操作には最新版のESP32スケッチを書き込んでください'
-    : bridge.busy ? '文字の送信中はマウス操作が一時停止します' : '右側のエリアを上下になぞるとスクロールします';
+    : bridge.busy ? '文字の送信中はマウス操作が一時停止します' : '左クリックを押しながらパッドをなぞると範囲選択できます';
   if (!enabled) {
     moveX = moveY = wheel = 0;
-    mouseClicks.length = 0;
+    mouseActions.length = 0;
     cancelAnimationFrame(mouseFrame);
     mouseFrame = 0;
+    if (leftHeld) {
+      leftHeld = false;
+      leftPointer = undefined;
+      $('mouse-left').classList.remove('holding');
+      // Release even when the panel closes or the page becomes hidden.
+      if (bridge.ready && !bridge.busy) void (async () => {
+        try {
+          if (bridge.mouseWrite) await bridge.mouseWrite;
+          await bridge.sendMouse(0, 0, 0, 4);
+        } catch { /* Disconnect also releases the USB button. */ }
+      })();
+    }
   }
+}
+function mouseAction(action) {
+  if (!canUseMouse()) return;
+  mouseActions.push(action);
+  scheduleMouse();
 }
 function scheduleMouse() {
   if (!mouseFrame && !sendingMouse && canUseMouse()) mouseFrame = requestAnimationFrame(flushMouse);
@@ -133,11 +150,15 @@ async function flushMouse() {
   mouseFrame = 0;
   if (!canUseMouse()) return;
   const step = value => Math.trunc(Math.max(-127, Math.min(127, value)));
-  const x = step(moveX), y = step(moveY), scroll = step(wheel), click = mouseClicks.shift() || 0;
-  if (!(x || y || scroll || click)) return;
+  const action = mouseActions.shift() || 0;
+  // A press must reach the PC before any movement made while holding it.
+  const x = action === 3 ? 0 : step(moveX);
+  const y = action === 3 ? 0 : step(moveY);
+  const scroll = action === 3 ? 0 : step(wheel);
+  if (!(x || y || scroll || action)) return;
   moveX -= x; moveY -= y; wheel -= scroll;
   sendingMouse = true;
-  try { await bridge.sendMouse(x, y, scroll, click); }
+  try { await bridge.sendMouse(x, y, scroll, action); }
   catch { message('マウス操作の通信が途切れました。ESP32に再接続してください', true); }
   finally {
     sendingMouse = false;
@@ -145,17 +166,19 @@ async function flushMouse() {
   }
 }
 function bindMouseSurface(surface, scrolling) {
-  let pointer, lastX, lastY;
+  let pointer, lastX, lastY, startX, startY, startTime, moved;
   surface.addEventListener('pointerdown', event => {
     if (!canUseMouse() || pointer !== undefined || event.button !== 0) return;
     pointer = event.pointerId;
     lastX = event.clientX; lastY = event.clientY;
+    startX = lastX; startY = lastY; startTime = performance.now(); moved = false;
     surface.setPointerCapture(pointer);
   });
   surface.addEventListener('pointermove', event => {
     if (event.pointerId !== pointer) return;
     const dx = event.clientX - lastX, dy = event.clientY - lastY;
     lastX = event.clientX; lastY = event.clientY;
+    if (Math.hypot(lastX - startX, lastY - startY) > 8) moved = true;
     if (!canUseMouse()) return;
     if (scrolling) wheel = Math.max(-16, Math.min(16, wheel - dy / 14));
     else {
@@ -164,19 +187,39 @@ function bindMouseSurface(surface, scrolling) {
     }
     scheduleMouse();
   });
-  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  surface.addEventListener('pointerup', event => {
+    if (event.pointerId !== pointer) return;
+    pointer = undefined;
+    if (!scrolling && !leftHeld && !moved && performance.now() - startTime < 500) mouseAction(1);
+  });
+  for (const name of ['pointercancel', 'lostpointercapture']) {
     surface.addEventListener(name, event => { if (event.pointerId === pointer) pointer = undefined; });
   }
 }
 bindMouseSurface($('mouse-pad'), false);
 bindMouseSurface($('mouse-scroll'), true);
-for (const [id, button] of [['mouse-left', 1], ['mouse-right', 2]]) {
-  $(id).addEventListener('click', () => {
-    if (!canUseMouse() || mouseClicks.length >= 4) return;
-    mouseClicks.push(button);
-    scheduleMouse();
-  });
+const leftButton = $('mouse-left');
+let leftPointer;
+leftButton.addEventListener('pointerdown', event => {
+  if (!canUseMouse() || leftHeld || event.button !== 0) return;
+  leftPointer = event.pointerId;
+  leftHeld = true;
+  leftButton.classList.add('holding');
+  leftButton.setPointerCapture(leftPointer);
+  mouseAction(3);
+});
+function releaseLeft(event) {
+  if (event.pointerId !== leftPointer) return;
+  leftPointer = undefined;
+  if (leftHeld) {
+    leftHeld = false;
+    leftButton.classList.remove('holding');
+    mouseAction(4);
+  }
 }
+for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) leftButton.addEventListener(name, releaseLeft);
+leftButton.addEventListener('click', event => { if (event.detail === 0) mouseAction(1); });
+$('mouse-right').addEventListener('click', () => mouseAction(2));
 mousePanel.addEventListener('toggle', updateMouse);
 document.addEventListener('visibilitychange', updateMouse);
 update();

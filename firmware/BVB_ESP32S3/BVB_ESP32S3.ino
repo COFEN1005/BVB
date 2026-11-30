@@ -87,7 +87,7 @@ class MouseCallbacks : public BLECharacteristicCallbacks {
     packet.generation = session;
     packet.mouse = true;
     memcpy(packet.data, value.c_str(), 4);
-    if (packet.data[3] <= 2) xQueueSend(packetQueue, &packet, 0);
+    if (packet.data[3] <= 4 && xQueueSend(packetQueue, &packet, 0) != pdTRUE) overflowed.store(true);
   }
 };
 class ServerCallbacks : public BLEServerCallbacks {
@@ -100,11 +100,11 @@ class ServerCallbacks : public BLEServerCallbacks {
 void serviceTransport() {
   const uint32_t current = generation.load();
   if (current != observedGeneration) {
-    observedGeneration = current; protocol.disconnected(); Keyboard.releaseAll();
+    observedGeneration = current; protocol.disconnected(); Keyboard.releaseAll(); Mouse.release(MOUSE_LEFT);
   }
   if (overflowed.exchange(false)) {
     usbInterrupted.store(true); protocol.disconnected();
-    xQueueReset(packetQueue); Keyboard.releaseAll();
+    xQueueReset(packetQueue); Keyboard.releaseAll(); Mouse.release(MOUSE_LEFT);
   }
   Packet packet;
   // Bounded work prevents a flooding peer from starving cancellation checks.
@@ -116,7 +116,12 @@ void serviceTransport() {
       const auto y = static_cast<int8_t>(packet.data[1]);
       const auto wheel = static_cast<int8_t>(packet.data[2]);
       if (x || y || wheel) Mouse.move(x, y, wheel);
-      if (packet.data[3]) Mouse.click(packet.data[3] == 1 ? MOUSE_LEFT : MOUSE_RIGHT);
+      switch (packet.data[3]) {
+        case 1: Mouse.click(MOUSE_LEFT); break;
+        case 2: Mouse.click(MOUSE_RIGHT); break;
+        case 3: Mouse.press(MOUSE_LEFT); break;
+        case 4: Mouse.release(MOUSE_LEFT); break;
+      }
       continue;
     }
     if (packet.duringExecution) {
@@ -216,6 +221,7 @@ void loop() {
   serviceTransport();
   if (protocol.begin()) {
     executing.store(true);
+    Mouse.release(MOUSE_LEFT);
     publishCaps();
     usbInterrupted.store(false);
     KeyboardSink sink(requestGeneration, protocol.request.keyMs, protocol.request.layout == 1);
