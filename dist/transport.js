@@ -16,28 +16,38 @@ export class Bridge {
     if (this.busy || this.connecting) return;
     if (!navigator.bluetooth) throw new Error('iPhoneではBluefyを使用してください');
     this.connecting = true; this.onState();
+    let phase = '機器の選択';
     try {
       this.device = await navigator.bluetooth.requestDevice({ filters: [{ name: 'ESP-BVB Bridge', services: [SERVICE] }] });
       this.disconnectListener = () => this.disconnected();
       this.device.addEventListener('gattserverdisconnected', this.disconnectListener);
+      phase = 'Bluetooth接続';
       const server = await bounded(this.device.gatt.connect());
+      phase = 'BVBサービスの取得';
       const service = await bounded(server.getPrimaryService(SERVICE));
       // A separate read-only capability characteristic is mandatory. Never probe
       // old firmware by writing bytes into its text characteristic.
+      phase = 'ファームウェアの確認';
       this.capability = await bounded(service.getCharacteristic(CAPS));
       const caps = parseCaps(await bounded(this.capability.readValue()));
       if (caps.state) throw new Error('ESP32が処理中です。後で再接続してください');
       this.boot = caps.boot; this.lastId = caps.lastId;
+      phase = 'ESP32の通知設定';
       this.status = await bounded(service.getCharacteristic(STATUS));
       this.listener = event => this.receive(event.target.value);
       this.status.addEventListener('characteristicvaluechanged', this.listener);
       await bounded(this.status.startNotifications());
+      phase = '送信先の取得';
       this.writer = await bounded(service.getCharacteristic(WRITE));
+      if (!this.device.gatt.connected) throw new Error('Bluetooth接続が切れました');
       this.ready = true;
     } catch (error) {
       this.disconnect();
-      if (error.name === 'NotFoundError' && this.device) throw new Error('対応ファームウェアへ更新してください');
-      throw error;
+      if (phase === 'ファームウェアの確認' && error?.name === 'NotFoundError') {
+        throw new Error('ESP32でBVB v2が見つかりません。最新版のスケッチを書き込んでください');
+      }
+      const detail = error?.message || error?.name || (typeof error === 'string' && error) || '';
+      throw new Error(detail ? `${phase}に失敗しました（${detail}）` : `${phase}に失敗しました`);
     } finally { this.connecting = false; this.onState(); }
   }
   disconnected() {

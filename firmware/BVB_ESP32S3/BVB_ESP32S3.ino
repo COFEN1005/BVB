@@ -1,6 +1,9 @@
 // Target: Ozobot DRVKit / Arduino-ESP32 3.3.12 / USB-OTG (TinyUSB).
 #include <Arduino.h>
 #include <BLEDevice.h>
+#if defined(CONFIG_BLUEDROID_ENABLED)
+#include <BLE2902.h>
+#endif
 #include <BLEServer.h>
 #include <BLEUtils.h>
 #include <atomic>
@@ -168,6 +171,9 @@ void setup() {
   auto *write = service->createCharacteristic(WRITE_UUID, BLECharacteristic::PROPERTY_WRITE);
   write->setCallbacks(new WriteCallbacks());
   statusCharacteristic = service->createCharacteristic(STATUS_UUID, BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_NOTIFY);
+#if defined(CONFIG_BLUEDROID_ENABLED)
+  statusCharacteristic->addDescriptor(new BLE2902());
+#endif
   auto *caps = service->createCharacteristic(CAPS_UUID, BLECharacteristic::PROPERTY_READ);
   caps->setCallbacks(new CapabilityCallbacks()); caps->setValue(capsSnapshot, sizeof(capsSnapshot));
   service->start();
