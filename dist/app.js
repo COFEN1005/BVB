@@ -1,4 +1,4 @@
-import { defaults, settingsFrom, timingBounds, payloadFor, MAX_BYTES, isPhrase, normalizePhrase, PhraseGate } from './core.js';
+import { defaults, settingsFrom, timingBounds, payloadFor, MAX_BYTES, isPhrase, normalizePhrase, PhraseGate, wheelDelta } from './core.js';
 import { Bridge } from './transport.js';
 const $ = id => document.getElementById(id);
 const storageKey = 'bvb.settings.v2';
@@ -92,6 +92,7 @@ $('settings-open').addEventListener('click', () => {
   clearTimeout(phraseTimer);
   for (const [key, id] of Object.entries(fields)) $(id).value = key === 'theme' ? document.documentElement.dataset.theme : settings[key];
   $('phrase-enabled').checked = settings.phraseEnabled;
+  $('reverse-scroll').checked = settings.reverseScroll;
   $('settings-message').textContent = '';
   $('settings').showModal(); observePhrase();
 });
@@ -99,7 +100,7 @@ $('settings-close').addEventListener('click', () => $('settings').close());
 $('settings-form').addEventListener('submit', event => {
   event.preventDefault();
   if (bridge.busy) return;
-  const next = { ...settings, phraseEnabled: $('phrase-enabled').checked };
+  const next = { ...settings, phraseEnabled: $('phrase-enabled').checked, reverseScroll: $('reverse-scroll').checked };
   for (const [key, id] of Object.entries(fields)) next[key] = key in timingBounds ? Number($(id).value) : $(id).value;
   if (!normalizePhrase(next.phrase)) { $('settings-message').textContent = '合言葉を入力してください'; return; }
   settings = settingsFrom(next); save(); applyTheme(); $('settings').close(); update(); observePhrase();
@@ -191,7 +192,7 @@ function bindMouseSurface(surface, scrolling) {
     if (!canUseMouse()) return;
     if (scrolling || pointers.size === 2) {
       const scrollDy = scrolling ? dy : dy / 2;
-      wheel = Math.max(-16, Math.min(16, wheel - scrollDy / 14));
+      wheel = Math.max(-16, Math.min(16, wheel + wheelDelta(scrollDy, settings.reverseScroll)));
     }
     else {
       moveX = Math.max(-254, Math.min(254, moveX + dx * 1.35));

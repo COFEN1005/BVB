@@ -83,6 +83,32 @@ test('two fingers on the pad scroll without moving the pointer or clicking', asy
   expect(packets.every(p => p[0] === 0 && p[1] === 0 && p[3] === 0)).toBe(true);
 });
 
+test('scroll direction setting persists and reverses the right scroll strip', async ({ page }) => {
+  await setup(page); await connect(page);
+  await page.locator('#mouse-panel summary').click();
+  const swipe = async () => page.evaluate(() => {
+    const strip = document.getElementById('mouse-scroll');
+    strip.setPointerCapture = () => {};
+    const fire = (type, y) => strip.dispatchEvent(new PointerEvent(type,
+      { bubbles: true, pointerId: 41, button: 0, clientX: 20, clientY: y }));
+    fire('pointerdown', 100); fire('pointermove', 58); fire('pointerup', 58);
+  });
+  await swipe();
+  await expect.poll(() => page.evaluate(() => bleMock.mousePackets.length)).toBe(1);
+  expect(await page.evaluate(() => new Int8Array([bleMock.mousePackets[0][2]])[0])).toBeLessThan(0);
+  await page.locator('#settings-open').click();
+  await page.locator('#reverse-scroll').check();
+  await page.getByRole('button', { name: '保存', exact: true }).click();
+  await page.reload(); await connect(page);
+  await page.locator('#settings-open').click();
+  await expect(page.locator('#reverse-scroll')).toBeChecked();
+  await page.locator('#settings-close').click();
+  await page.locator('#mouse-panel summary').click();
+  await swipe();
+  await expect.poll(() => page.evaluate(() => bleMock.mousePackets.length)).toBe(1);
+  expect(await page.evaluate(() => new Int8Array([bleMock.mousePackets[0][2]])[0])).toBeGreaterThan(0);
+});
+
 test('right click fires while a finger remains on the pad', async ({ page }) => {
   await setup(page); await connect(page);
   await page.locator('#mouse-panel summary').click();

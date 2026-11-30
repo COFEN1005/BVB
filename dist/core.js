@@ -7,7 +7,7 @@ export const CHUNK = 13;
 export const GOOGLE = 'https://www.google.com/search?q=';
 export const OP = Object.freeze({ open: 1, search: 2, legacy: 3 });
 export const defaults = Object.freeze({ os: '', layout: '', target: 'search', theme: '',
-  phraseEnabled: true, phrase: 'クロームを開いて', enter: true,
+  phraseEnabled: true, phrase: 'クロームを開いて', enter: true, reverseScroll: false,
   shortcutMs: 500, launchMs: 2000, focusMs: 350, keyMs: 12 });
 export const timingBounds = Object.freeze({ shortcutMs: [200, 5000], launchMs: [500, 15000],
   focusMs: [100, 5000], keyMs: [8, 100] });
@@ -19,13 +19,16 @@ export function settingsFrom(value) {
     target: ['search', 'legacy'], theme: ['light', 'dark'] })) {
     if (values.includes(value[key])) s[key] = value[key];
   }
-  for (const key of ['enter', 'phraseEnabled']) if (typeof value[key] === 'boolean') s[key] = value[key];
+  for (const key of ['enter', 'phraseEnabled', 'reverseScroll']) if (typeof value[key] === 'boolean') s[key] = value[key];
   if (typeof value.phrase === 'string' && value.phrase.length <= 100 && normalizePhrase(value.phrase)) s.phrase = value.phrase;
   for (const [key, [min, max]] of Object.entries(timingBounds)) {
     if (Number.isInteger(value[key]) && value[key] >= min && value[key] <= max) s[key] = value[key];
   }
   return s;
 }
+
+// HID wheel values below zero scroll down on the PC.
+export function wheelDelta(fingerDy, reverseScroll) { return (reverseScroll ? -fingerDy : fingerDy) / 14; }
 
 export function assertUnicode(text) {
   for (let i = 0; i < text.length; i++) {

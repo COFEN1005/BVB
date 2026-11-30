@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { searchURL, GOOGLE, payloadFor, normalizePhrase, defaults, settingsFrom, isPhrase, PhraseGate,
+import { searchURL, GOOGLE, payloadFor, normalizePhrase, defaults, settingsFrom, isPhrase, PhraseGate, wheelDelta,
   completionMs, totalWireBytes, makeHeader, parseCaps } from '../dist/core.js';
 
 test('search preserves Japanese, ASCII, symbols, emoji, spaces and replaces each newline', () => {
@@ -53,6 +53,15 @@ test('settings validate corrupted storage; PC OS has no inferred default', () =>
   assert.equal(settingsFrom(null).os, '');
   assert.deepEqual(settingsFrom({ os: 'iphone', launchMs: -3, keyMs: '8' }), defaults);
   assert.equal(settingsFrom({ os: 'mac', theme: 'dark', launchMs: 5000 }).launchMs, 5000);
+  assert.equal(settingsFrom({ reverseScroll: true }).reverseScroll, true);
+  assert.equal(settingsFrom({ reverseScroll: 'true' }).reverseScroll, false);
+});
+test('scroll direction defaults to finger up scrolling the PC down and can reverse', () => {
+  assert.equal(defaults.reverseScroll, false);
+  assert.equal(wheelDelta(-28, defaults.reverseScroll), -2);
+  assert.equal(wheelDelta(28, defaults.reverseScroll), 2);
+  assert.equal(wheelDelta(-28, true), 2);
+  assert.equal(wheelDelta(28, true), -2);
 });
 test('protocol header specifies operation, PC OS, layout, ID and exact byte size', () => {
   const b = makeHeader(0x12345678, 'search', { ...defaults, os: 'windows', layout: 'jis' }, 4096);
