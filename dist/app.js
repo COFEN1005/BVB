@@ -118,7 +118,7 @@ function updateMouse() {
   $('mouse-left').disabled = $('mouse-right').disabled = !enabled;
   $('mouse-hint').textContent = !bridge.ready ? 'ESP32に接続してください'
     : !bridge.mouse ? 'マウス操作には最新版のESP32スケッチを書き込んでください'
-    : bridge.busy ? '文字の送信中はマウス操作が一時停止します' : '左クリックを押しながらパッドをなぞると範囲選択できます';
+    : bridge.busy ? '文字の送信中はマウス操作が一時停止します' : 'パッドは2本指でスクロール。左クリックを押しながらなぞると範囲選択できます';
   if (!enabled) {
     moveX = moveY = wheel = 0;
     mouseActions.length = 0;
@@ -166,21 +166,33 @@ async function flushMouse() {
   }
 }
 function bindMouseSurface(surface, scrolling) {
-  let pointer, lastX, lastY, startX, startY, startTime, moved;
+  const pointers = new Map();
+  let tapPointer, startX, startY, startTime, tapEligible = false;
   surface.addEventListener('pointerdown', event => {
-    if (!canUseMouse() || pointer !== undefined || event.button !== 0) return;
-    pointer = event.pointerId;
-    lastX = event.clientX; lastY = event.clientY;
-    startX = lastX; startY = lastY; startTime = performance.now(); moved = false;
-    surface.setPointerCapture(pointer);
+    if (!canUseMouse() || event.button !== 0 || pointers.has(event.pointerId)) return;
+    if ((scrolling && pointers.size) || pointers.size >= 2) { tapEligible = false; return; }
+    if (!pointers.size) {
+      tapPointer = event.pointerId;
+      startX = event.clientX; startY = event.clientY;
+      startTime = performance.now(); tapEligible = true;
+    } else {
+      tapEligible = false;
+      moveX = moveY = 0;
+    }
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    surface.setPointerCapture(event.pointerId);
   });
   surface.addEventListener('pointermove', event => {
-    if (event.pointerId !== pointer) return;
-    const dx = event.clientX - lastX, dy = event.clientY - lastY;
-    lastX = event.clientX; lastY = event.clientY;
-    if (Math.hypot(lastX - startX, lastY - startY) > 8) moved = true;
+    const previous = pointers.get(event.pointerId);
+    if (!previous) return;
+    const dx = event.clientX - previous.x, dy = event.clientY - previous.y;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (event.pointerId === tapPointer && Math.hypot(event.clientX - startX, event.clientY - startY) > 8) tapEligible = false;
     if (!canUseMouse()) return;
-    if (scrolling) wheel = Math.max(-16, Math.min(16, wheel - dy / 14));
+    if (scrolling || pointers.size === 2) {
+      const scrollDy = scrolling ? dy : dy / 2;
+      wheel = Math.max(-16, Math.min(16, wheel - scrollDy / 14));
+    }
     else {
       moveX = Math.max(-254, Math.min(254, moveX + dx * 1.35));
       moveY = Math.max(-254, Math.min(254, moveY + dy * 1.35));
@@ -188,12 +200,12 @@ function bindMouseSurface(surface, scrolling) {
     scheduleMouse();
   });
   surface.addEventListener('pointerup', event => {
-    if (event.pointerId !== pointer) return;
-    pointer = undefined;
-    if (!scrolling && !leftHeld && !moved && performance.now() - startTime < 500) mouseAction(1);
+    if (!pointers.delete(event.pointerId)) return;
+    if (!scrolling && event.pointerId === tapPointer && tapEligible && !leftHeld && performance.now() - startTime < 500) mouseAction(1);
+    if (!pointers.size) tapEligible = false;
   });
   for (const name of ['pointercancel', 'lostpointercapture']) {
-    surface.addEventListener(name, event => { if (event.pointerId === pointer) pointer = undefined; });
+    surface.addEventListener(name, event => { if (pointers.delete(event.pointerId)) tapEligible = false; });
   }
 }
 bindMouseSurface($('mouse-pad'), false);
