@@ -7,6 +7,7 @@ brandLogo.addEventListener('dragstart', event => event.preventDefault());
 brandLogo.addEventListener('copy', event => event.preventDefault());
 const storageKey = 'bvb.settings.v2';
 let settings = { ...defaults }, composing = false, phraseTimer;
+let activeTab = 'keyboard';
 try { settings = settingsFrom(JSON.parse(localStorage.getItem(storageKey))); } catch { /* usable without storage */ }
 const systemTheme = matchMedia('(prefers-color-scheme: dark)');
 function applyTheme() {
@@ -21,7 +22,11 @@ function save() {
 }
 function message(text, error = false) { $('message').textContent = text; $('message').classList.toggle('error', error); }
 const gate = new PhraseGate();
-const bridge = new Bridge(() => { clearTimeout(phraseTimer); update(); observePhrase(); }, text => message(text));
+const bridge = new Bridge(() => {
+  clearTimeout(phraseTimer);
+  if (!bridge.ready) { gamepadMask = desiredGamepadMask = 0; gamepadMapping = desiredGamepadMapping = 0; stickPointer = undefined; }
+  update(); observePhrase();
+}, text => message(text));
 function configured() { return !!settings.os && !!settings.layout; }
 function eligible() { return bridge.ready && !bridge.busy && !bridge.connecting && configured() && !document.hidden && !$('settings').open; }
 function observePhrase() { gate.observe($('text').value, isPhrase($('text').value, settings), eligible(), composing); }
@@ -49,6 +54,19 @@ function update() {
   $('pc-backspace').title = bridge.ready && !bridge.key ? 'Backspaceには更新したESP32スケッチが必要です' : '';
   $('pc-enter').disabled = !bridge.ready || !bridge.key || !(bridge.features & 64) || bridge.busy || !!bridge.keyWrite || document.hidden;
   $('pc-enter').title = bridge.ready && !(bridge.features & 64) ? '改行信号には更新したESP32スケッチが必要です' : '';
+  const extended = bridge.ready && !!(bridge.features & 128) && !!bridge.key && !bridge.busy && !document.hidden;
+  $('music-hint').textContent = !bridge.ready ? 'ESP32に接続してください'
+    : !(bridge.features & 128) ? 'Music操作には最新版ESP32スケッチの書き込みが必要です'
+    : 'PCで再生中の音楽を操作します';
+  $('gamepad-hint').textContent = !bridge.ready ? 'ESP32に接続してください'
+    : !(bridge.features & 128) ? 'Game Padには最新版ESP32スケッチの書き込みが必要です'
+    : '斜め方向は2つのキーを同時に押します';
+  for (const id of ['music-previous','music-toggle','music-next','music-volume-down','music-volume-up']) $(id).disabled = !extended;
+  for (const id of ['gamepad-left','gamepad-right']) $(id).disabled = !bridge.ready || !bridge.mouse || bridge.busy || document.hidden;
+  $('gamepad-key-mode').disabled = bridge.busy;
+  $('gamepad-stick').setAttribute('aria-disabled', String(!extended));
+  if (!extended && gamepadMask) void setGamepadMask(0);
+  if (extended && (gamepadMask !== desiredGamepadMask || gamepadMapping !== desiredGamepadMapping)) void setGamepadMask(desiredGamepadMask);
   $('backspace-hint').hidden = !bridge.ready || !!bridge.key;
   updateHexSetup();
   updateMouse();
@@ -62,6 +80,7 @@ function updateHexSetup() {
 async function execute(kind, textOverride, enterOverride) {
   if (!eligible() || composing) return;
   clearTimeout(phraseTimer);
+  if (gamepadMask) void setGamepadMask(0);
   try {
     const text = textOverride === undefined ? $('text').value : textOverride;
     const sendSettings = { ...settings, ...(enterOverride === undefined ? {} : { enter: enterOverride }) };
@@ -189,15 +208,15 @@ $('settings-form').addEventListener('submit', event => {
 
 let moveX = 0, moveY = 0, wheel = 0, mouseFrame = 0, sendingMouse = false, leftHeld = false;
 const mouseActions = [];
-const mousePanel = $('mouse-panel');
 function canUseMouse() {
-  return mousePanel.open && bridge.ready && !!bridge.mouse && !bridge.busy && !document.hidden;
+  return ['mouse','gamepad'].includes(activeTab) && bridge.ready && !!bridge.mouse && !bridge.busy && !document.hidden;
 }
 function updateMouse() {
   const enabled = canUseMouse();
   $('mouse-pad').setAttribute('aria-disabled', String(!enabled));
   $('mouse-scroll').setAttribute('aria-disabled', String(!enabled));
   $('mouse-left').disabled = $('mouse-right').disabled = !enabled;
+  $('mouse-back').disabled = $('mouse-forward').disabled = !enabled || !(bridge.features & 128);
   $('mouse-hint').textContent = !bridge.ready ? 'ESP32に接続してください'
     : !bridge.mouse ? 'マウス操作には最新版のESP32スケッチを書き込んでください'
     : bridge.busy ? '文字の送信中はマウス操作が一時停止します' : 'パッドは2本指でスクロール。左クリックを押しながらなぞると範囲選択できます';
@@ -292,6 +311,7 @@ function bindMouseSurface(surface, scrolling) {
 }
 bindMouseSurface($('mouse-pad'), false);
 bindMouseSurface($('mouse-scroll'), true);
+bindMouseSurface($('gamepad-mouse'), false);
 const leftButton = $('mouse-left');
 let leftPointer;
 for (const button of [leftButton, $('mouse-right')]) {
@@ -321,6 +341,82 @@ rightButton.addEventListener('pointerdown', event => {
   if (event.button === 0) mouseAction(2);
 });
 rightButton.addEventListener('click', event => { if (event.detail === 0) mouseAction(2); });
-mousePanel.addEventListener('toggle', updateMouse);
-document.addEventListener('visibilitychange', updateMouse);
+for (const [id, action] of [['mouse-back',5],['mouse-forward',6]]) {
+  $(id).addEventListener('pointerdown', event => { if (event.button === 0) mouseAction(action); });
+  $(id).addEventListener('click', event => { if (event.detail === 0) mouseAction(action); });
+  $(id).addEventListener('contextmenu', event => event.preventDefault());
+}
+for (const button of [$('gamepad-left'), $('gamepad-right')]) button.addEventListener('contextmenu', event => event.preventDefault());
+for (const [id, command, label] of [['music-toggle',3,'再生 / 停止'],['music-next',4,'次の曲'],['music-previous',5,'前の曲'],['music-volume-down',6,'音量を下げる'],['music-volume-up',7,'音量を上げる']]) {
+  $(id).addEventListener('click', async () => {
+    if ($(id).disabled) return;
+    for (const button of ['music-toggle','music-next','music-previous','music-volume-down','music-volume-up']) $(button).disabled = true;
+    try { await bridge.sendKey(command, label); message(`PCへ${label}を送信しました`); }
+    catch (error) { message(error.message || `${label}を送信できませんでした`, true); }
+    update();
+  });
+}
+let gamepadMask = 0, desiredGamepadMask = 0, gamepadMapping = 0, desiredGamepadMapping = 0, gamepadSending = false;
+async function setGamepadMask(mask) {
+  desiredGamepadMask = mask & 15;
+  desiredGamepadMapping = $('gamepad-key-mode').value === 'arrows' ? 1 : 0;
+  if (gamepadSending || !bridge.ready || !(bridge.features & 128) || !bridge.key || bridge.busy) return;
+  gamepadSending = true;
+  try {
+    while ((gamepadMask !== desiredGamepadMask || gamepadMapping !== desiredGamepadMapping) && bridge.ready && !bridge.busy) {
+      const next = desiredGamepadMask, mapping = desiredGamepadMapping;
+      await bridge.sendGamepad(next, mapping);
+      gamepadMask = next; gamepadMapping = mapping;
+    }
+  } catch (error) { message(error.message || '方向キーを送信できませんでした', true); }
+  finally { gamepadSending = false; }
+}
+const stick = $('gamepad-stick'), knob = $('joystick-knob');
+let stickPointer;
+function updateStick(event) {
+  const rect = stick.getBoundingClientRect();
+  const radius = Math.min(rect.width, rect.height) * .36;
+  const dx = event.clientX - (rect.left + rect.width / 2), dy = event.clientY - (rect.top + rect.height / 2);
+  const length = Math.hypot(dx, dy), scale = length > radius ? radius / length : 1;
+  knob.style.transform = `translate(calc(-50% + ${dx * scale}px), calc(-50% + ${dy * scale}px))`;
+  const dead = radius * .28;
+  let mask = 0;
+  if (dy < -dead) mask |= 1;
+  if (dx < -dead) mask |= 2;
+  if (dy > dead) mask |= 4;
+  if (dx > dead) mask |= 8;
+  void setGamepadMask(mask);
+}
+stick.addEventListener('pointerdown', event => {
+  if (stick.getAttribute('aria-disabled') === 'true' || event.button !== 0) return;
+  stickPointer = event.pointerId; stick.setPointerCapture(event.pointerId); updateStick(event);
+});
+stick.addEventListener('pointermove', event => { if (event.pointerId === stickPointer) updateStick(event); });
+function releaseStick(event) {
+  if (event.pointerId !== stickPointer) return;
+  stickPointer = undefined; knob.style.transform = ''; void setGamepadMask(0);
+}
+for (const name of ['pointerup','pointercancel','lostpointercapture']) stick.addEventListener(name, releaseStick);
+stick.addEventListener('contextmenu', event => event.preventDefault());
+$('gamepad-key-mode').addEventListener('change', () => { void setGamepadMask(gamepadMask); });
+for (const [id, action] of [['gamepad-left',1],['gamepad-right',2]]) {
+  $(id).addEventListener('pointerdown', event => { if (event.button === 0 && canUseMouse()) mouseAction(action); });
+  $(id).addEventListener('click', event => { if (event.detail === 0) mouseAction(action); });
+}
+for (const tab of document.querySelectorAll('.mode-tab')) tab.addEventListener('click', () => {
+  const next = tab.dataset.tab;
+  if (activeTab === 'gamepad' && next !== 'gamepad' && gamepadMask) void setGamepadMask(0);
+  activeTab = next;
+  for (const item of document.querySelectorAll('.mode-tab')) {
+    const selected = item === tab;
+    item.classList.toggle('active', selected); item.setAttribute('aria-selected', String(selected));
+  }
+  for (const panel of document.querySelectorAll('.tab-panel')) panel.hidden = panel.id !== `panel-${next}`;
+  updateMouse(); update();
+});
+document.addEventListener('visibilitychange', () => {
+  updateMouse();
+  if (document.hidden && gamepadMask) void setGamepadMask(0);
+  update();
+});
 update();

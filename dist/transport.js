@@ -91,20 +91,29 @@ export class Bridge {
   async sendBackspace() { return this.sendKey(1, 'Backspace'); }
   async sendEnter() { return this.sendKey(2, '改行'); }
   async sendKey(command, label) {
-    if (!this.ready || !this.key || this.busy || this.keyWrite) throw new Error(`${label}を送信できません`);
-    if (command === 2 && !(this.features & 64)) throw new Error('改行信号には更新したESP32スケッチが必要です');
+    return this.sendKeyPacket(new Uint8Array([command]), label, command >= 3);
+  }
+  async sendGamepad(mask, mapping) {
+    if (!(this.features & 128)) throw new Error('Game Padには更新したESP32スケッチが必要です');
+    return this.sendKeyPacket(new Uint8Array([0x10, mask & 15, mapping ? 1 : 0]), 'Game Pad', true);
+  }
+  async sendKeyPacket(packet, label, extended = false) {
+    if (!this.ready || !this.key || this.busy) throw new Error(`${label}を送信できません`);
+    if (packet[0] === 2 && !(this.features & 64)) throw new Error('改行信号には更新したESP32スケッチが必要です');
+    if (extended && !(this.features & 128)) throw new Error('この操作には更新したESP32スケッチが必要です');
     const device = this.device, key = this.key;
     const write = (async () => {
+      if (this.keyWrite) await this.keyWrite.catch(() => {});
       if (this.mouseWrite) await this.mouseWrite;
       if (!this.ready || this.busy) throw new Error(`${label}を送信できません`);
-      await bounded(key.writeValueWithResponse(new Uint8Array([command])), 2000);
+      await bounded(key.writeValueWithResponse(packet), 2000);
     })();
     this.keyWrite = write;
     try { await write; }
     catch (error) {
       if (this.device === device && this.key === key) this.disconnect();
       throw error;
-    } finally { this.keyWrite = null; }
+    } finally { if (this.keyWrite === write) this.keyWrite = null; }
   }
   receive(v) {
     const p = this.pending;
