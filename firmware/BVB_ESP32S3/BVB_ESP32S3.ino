@@ -10,6 +10,7 @@
 #include "USB.h"
 #include "USBHIDKeyboard.h"
 #include "USBHIDMouse.h"
+#include "USBHIDConsumerControl.h"
 #include "tusb.h"
 #include "BridgeProtocol.h"
 #include "HidSequence.h"
@@ -32,6 +33,7 @@ static constexpr char KEY_UUID[] = "7f510006-6f3b-4f37-9d9a-6c7f5f11b001";
 
 USBHIDKeyboard Keyboard;
 USBHIDMouse Mouse;
+USBHIDConsumerControl Consumer;
 BLECharacteristic *statusCharacteristic = nullptr;
 std::atomic<uint32_t> generation{0};
 std::atomic<bool> connected{false}, overflowed{false}, usbInterrupted{false}, executing{false};
@@ -52,7 +54,7 @@ void notifyStatus(uint8_t event, uint32_t id, uint8_t reason) {
 bvb::Protocol protocol(notifyStatus);
 
 void publishCaps() {
-  uint8_t value[16] = {'B', 'V', 'B', '2', 127, uint8_t(protocol.state), 0, 16};
+  uint8_t value[16] = {'B', 'V', 'B', '2', 255, uint8_t(protocol.state), 0, 16};
   bvb::put32(value+8, bootId); bvb::put32(value+12, protocol.highWater);
   portENTER_CRITICAL(&capsMux);
   memcpy(capsSnapshot, value, sizeof(value));
@@ -88,18 +90,22 @@ class MouseCallbacks : public BLECharacteristicCallbacks {
     packet.generation = session;
     packet.mouse = true;
     memcpy(packet.data, value.c_str(), 4);
-    if (packet.data[3] <= 4 && xQueueSend(packetQueue, &packet, 0) != pdTRUE) overflowed.store(true);
+    if (packet.data[3] <= 6 && xQueueSend(packetQueue, &packet, 0) != pdTRUE) overflowed.store(true);
   }
 };
 class KeyCallbacks : public BLECharacteristicCallbacks {
   void onWrite(BLECharacteristic *characteristic) override {
     if (!connected.load() || executing.load()) return;
     const String value = characteristic->getValue();
-    if (value.length() != 1 || (uint8_t(value[0]) != 1 && uint8_t(value[0]) != 2)) return;
+    if (value.length() != 1 && value.length() != 3) return;
+    const uint8_t command = uint8_t(value[0]);
+    if (!((value.length() == 1 && command >= 1 && command <= 7) ||
+          (value.length() == 3 && command == 0x10 && uint8_t(value[1]) <= 15 && uint8_t(value[2]) <= 1))) return;
     Packet packet{};
     packet.generation = generation.load();
     packet.key = true;
-    packet.data[0] = uint8_t(value[0]);
+    packet.length = value.length();
+    memcpy(packet.data, value.c_str(), packet.length);
     if (xQueueSend(packetQueue, &packet, 0) != pdTRUE) overflowed.store(true);
   }
 };
@@ -113,11 +119,11 @@ class ServerCallbacks : public BLEServerCallbacks {
 void serviceTransport() {
   const uint32_t current = generation.load();
   if (current != observedGeneration) {
-    observedGeneration = current; protocol.disconnected(); Keyboard.releaseAll(); Mouse.release(MOUSE_LEFT);
+    observedGeneration = current; protocol.disconnected(); Keyboard.releaseAll(); Mouse.release(MOUSE_LEFT); Consumer.release();
   }
   if (overflowed.exchange(false)) {
     usbInterrupted.store(true); protocol.disconnected();
-    xQueueReset(packetQueue); Keyboard.releaseAll(); Mouse.release(MOUSE_LEFT);
+    xQueueReset(packetQueue); Keyboard.releaseAll(); Mouse.release(MOUSE_LEFT); Consumer.release();
   }
   Packet packet;
   // Bounded work prevents a flooding peer from starving cancellation checks.
@@ -125,7 +131,18 @@ void serviceTransport() {
     if (!connected.load() || packet.generation != generation.load()) continue;
     if (packet.key) {
       if (executing.load() || protocol.state != bvb::Idle || !tud_mounted() || tud_suspended()) continue;
-      if (packet.data[0] == 1) {
+      if (packet.data[0] == 0x10) {
+        Keyboard.releaseAll();
+        const uint8_t mask = packet.data[1], mapping = packet.data[2];
+        const uint8_t usages[4] = { mapping ? 0x52 : 0x1a, mapping ? 0x50 : 0x04,
+          mapping ? 0x51 : 0x16, mapping ? 0x4f : 0x07 };
+        for (uint8_t bit = 0; bit < 4; ++bit) if (mask & (1 << bit)) Keyboard.pressRaw(usages[bit]);
+      } else if (packet.data[0] >= 3 && packet.data[0] <= 7) {
+        const uint16_t usage[] = {0, 0, 0, CONSUMER_CONTROL_PLAY_PAUSE,
+          CONSUMER_CONTROL_SCAN_NEXT, CONSUMER_CONTROL_SCAN_PREVIOUS,
+          CONSUMER_CONTROL_VOLUME_DECREMENT, CONSUMER_CONTROL_VOLUME_INCREMENT};
+        Consumer.press(usage[packet.data[0]]); delay(25); Consumer.release();
+      } else if (packet.data[0] == 1) {
         Keyboard.pressRaw(0x2a); // Backspace
       } else {
         Keyboard.pressRaw(0xe1); // Left Shift
@@ -146,6 +163,8 @@ void serviceTransport() {
         case 2: Mouse.click(MOUSE_RIGHT); break;
         case 3: Mouse.press(MOUSE_LEFT); break;
         case 4: Mouse.release(MOUSE_LEFT); break;
+        case 5: Mouse.click(MOUSE_BACKWARD); break;
+        case 6: Mouse.click(MOUSE_FORWARD); break;
       }
       continue;
     }
@@ -247,6 +266,7 @@ void setup() {
   });
   Keyboard.begin(KeyboardLayout_en_US);
   Mouse.begin();
+  Consumer.begin();
   USB.begin();
   BLEDevice::init(DEVICE_NAME);
   BLEServer *server = BLEDevice::createServer();
