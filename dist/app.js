@@ -1,6 +1,10 @@
 import { defaults, settingsFrom, timingBounds, payloadFor, MAX_BYTES, isPhrase, normalizePhrase, PhraseGate, wheelDelta } from './core.js';
 import { Bridge } from './transport.js';
 const $ = id => document.getElementById(id);
+const brandLogo = $('brand-logo');
+brandLogo.addEventListener('contextmenu', event => event.preventDefault());
+brandLogo.addEventListener('dragstart', event => event.preventDefault());
+brandLogo.addEventListener('copy', event => event.preventDefault());
 const storageKey = 'bvb.settings.v2';
 let settings = { ...defaults }, composing = false, phraseTimer;
 try { settings = settingsFrom(JSON.parse(localStorage.getItem(storageKey))); } catch { /* usable without storage */ }
