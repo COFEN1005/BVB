@@ -23,15 +23,16 @@ function eligible() { return bridge.ready && !bridge.busy && !bridge.connecting 
 function observePhrase() { gate.observe($('text').value, isPhrase($('text').value, settings), eligible(), composing); }
 function update() {
   const text = $('text').value;
+  const emptyEnter = text.length === 0;
   let size = 0, error = '';
-  try { size = payloadFor(settings.target, text, settings.os).length; } catch (e) { error = e.message; }
+  try { size = emptyEnter ? 1 : payloadFor(settings.target, text, settings.os).length; } catch (e) { error = e.message; }
   $('count').textContent = `${[...text].length}文字`;
   $('capacity').textContent = error || `${size} / ${MAX_BYTES} B`;
   $('capacity').classList.toggle('over', !!error || size > MAX_BYTES);
   const blocked = !bridge.ready || bridge.busy || !configured() || composing;
   $('chrome').disabled = blocked;
-  const genericUnavailable = settings.target === 'generic' && bridge.ready && !(bridge.features & 8);
-  $('send').disabled = blocked || genericUnavailable || !!error || size === 0 || size > MAX_BYTES;
+  const genericUnavailable = !emptyEnter && settings.target === 'generic' && bridge.ready && !(bridge.features & 8);
+  $('send').disabled = blocked || genericUnavailable || !!error || (!emptyEnter && size === 0) || size > MAX_BYTES;
   $('generic-hint').hidden = !genericUnavailable;
   $('clear').disabled = bridge.busy || !text;
   $('enter').disabled = bridge.busy;
@@ -52,13 +53,15 @@ function updateHexSetup() {
   $('hex-setup').disabled = unavailable || !(bridge.features & 16);
   $('hex-reset').disabled = unavailable || !(bridge.features & 32);
 }
-async function execute(kind) {
+async function execute(kind, textOverride, enterOverride) {
   if (!eligible() || composing) return;
   clearTimeout(phraseTimer);
   try {
-    const bytes = payloadFor(kind, $('text').value, settings.os);
+    const text = textOverride === undefined ? $('text').value : textOverride;
+    const sendSettings = { ...settings, ...(enterOverride === undefined ? {} : { enter: enterOverride }) };
+    const bytes = payloadFor(kind, text, settings.os);
     message('ESP32へ送信中');
-    await bridge.execute(kind, bytes, { ...settings });
+    await bridge.execute(kind, bytes, sendSettings);
     message('HIDキー操作を送出。PCを確認してください');
   } catch (error) { message(error.message, true); }
   update();
@@ -82,6 +85,10 @@ $('chrome').addEventListener('click', () => {
   void execute('open');
 });
 $('send').addEventListener('click', () => {
+  if ($('text').value.length === 0) {
+    void execute('legacy', '\n', false);
+    return;
+  }
   if (isPhrase($('text').value, settings)) {
     if (gate.take($('text').value, true, eligible(), composing)) void execute('open');
     else message('合言葉は実行済みです。再実行にはクリアしてください');

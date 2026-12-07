@@ -205,7 +205,11 @@ public:
       code >>= 4;
     }
     for (char digit : digits) {
-      const uint8_t usage = bvb::asciiKey(digit, jis_).usage;
+      // Windows HexNumpad requires keypad usages for 0-9 while Alt is held;
+      // sending the top-row number usages can leave the hex code as plain text.
+      const uint8_t usage = digit >= '0' && digit <= '9'
+        ? (digit == '0' ? 0x62 : uint8_t(0x58 + (digit - '0')))
+        : bvb::asciiKey(digit, jis_).usage;
       if (!usage || !tap(usage)) { release(); return false; }
     }
     release(); // releasing Alt commits the Unicode character
