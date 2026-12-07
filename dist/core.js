@@ -89,7 +89,7 @@ export function isPhrase(text, settings) {
 export function totalWireBytes(length) { return length + 25 + Math.ceil(length / CHUNK) * 7; }
 export function parseCaps(value) {
   const b = new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
-  if (b.length !== 16 || String.fromCharCode(...b.slice(0, 4)) !== 'BVB2' || ![7, 15, 31, 63].includes(b[4]) || value.getUint16(6, true) !== MAX_BYTES)
+  if (b.length !== 16 || String.fromCharCode(...b.slice(0, 4)) !== 'BVB2' || ![7, 15, 31, 63, 127].includes(b[4]) || value.getUint16(6, true) !== MAX_BYTES)
     throw new Error('対応ファームウェアへ更新してください');
   return { features: b[4], state: b[5], boot: value.getUint32(8, true), lastId: value.getUint32(12, true) };
 }

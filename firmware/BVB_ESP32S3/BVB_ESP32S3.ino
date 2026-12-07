@@ -52,7 +52,7 @@ void notifyStatus(uint8_t event, uint32_t id, uint8_t reason) {
 bvb::Protocol protocol(notifyStatus);
 
 void publishCaps() {
-  uint8_t value[16] = {'B', 'V', 'B', '2', 63, uint8_t(protocol.state), 0, 16};
+  uint8_t value[16] = {'B', 'V', 'B', '2', 127, uint8_t(protocol.state), 0, 16};
   bvb::put32(value+8, bootId); bvb::put32(value+12, protocol.highWater);
   portENTER_CRITICAL(&capsMux);
   memcpy(capsSnapshot, value, sizeof(value));
@@ -95,10 +95,11 @@ class KeyCallbacks : public BLECharacteristicCallbacks {
   void onWrite(BLECharacteristic *characteristic) override {
     if (!connected.load() || executing.load()) return;
     const String value = characteristic->getValue();
-    if (value.length() != 1 || uint8_t(value[0]) != 1) return;
+    if (value.length() != 1 || (uint8_t(value[0]) != 1 && uint8_t(value[0]) != 2)) return;
     Packet packet{};
     packet.generation = generation.load();
     packet.key = true;
+    packet.data[0] = uint8_t(value[0]);
     if (xQueueSend(packetQueue, &packet, 0) != pdTRUE) overflowed.store(true);
   }
 };
@@ -124,7 +125,7 @@ void serviceTransport() {
     if (!connected.load() || packet.generation != generation.load()) continue;
     if (packet.key) {
       if (executing.load() || protocol.state != bvb::Idle || !tud_mounted() || tud_suspended()) continue;
-      Keyboard.pressRaw(0x2a); // USB HID Backspace usage
+      Keyboard.pressRaw(packet.data[0] == 1 ? 0x2a : 0x28); // Backspace or Enter usage
       delay(15);
       Keyboard.releaseAll();
       continue;

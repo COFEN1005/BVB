@@ -12,6 +12,8 @@ heuristics over user text exist. v1 packet types A1/A2/A3 are not accepted.
 | Write | `7f510002-6f3b-4f37-9d9a-6c7f5f11b001` | Write with response |
 | Status | `7f510003-6f3b-4f37-9d9a-6c7f5f11b001` | Read / Notify |
 | Capabilities | `7f510004-6f3b-4f37-9d9a-6c7f5f11b001` | Read |
+| Mouse | `7f510005-6f3b-4f37-9d9a-6c7f5f11b001` | Write with response |
+| Key | `7f510006-6f3b-4f37-9d9a-6c7f5f11b001` | Write with response |
 
 Capability discovery/read and notification subscription must succeed before
 enabling actions. An old firmware has no Capabilities characteristic; clients
@@ -22,7 +24,7 @@ Capabilities, 16 bytes:
 | Offset | Length | Meaning |
 | --- | --- | --- |
 | 0 | 4 | ASCII `BVB2` |
-| 4 | 1 | Features: 1=open, 2=search, 4=legacy, 8=generic Windows input, 16=Windows HexNumpad setup, 32=reset; value 7, 15, 31 or 63 |
+| 4 | 1 | Features: 1=open, 2=search, 4=legacy, 8=generic Windows input, 16=Windows HexNumpad setup, 32=reset, 64=direct Enter key; value 7, 15, 31, 63 or 127 |
 | 5 | 1 | State: 0=idle, 1=receiving, 2=queued, 3=executing |
 | 6 | 2 | Maximum payload: 4096 |
 | 8 | 4 | Random boot identifier |
@@ -80,6 +82,12 @@ firmware command: `reg.exe add "HKCU\Control Panel\Input Method" /v EnableHexNum
 Reset types `reg.exe delete "HKCU\Control Panel\Input Method" /v EnableHexNumpad /f`.
 The website presents a confirmation dialog before sending either operation. All
 payloads are fully validated before any HID keypress.
+
+## Direct keyboard keys
+
+The Key characteristic accepts one byte: `01` sends USB HID Backspace, and `02`
+sends USB HID Enter. Enter requires feature bit 64. These key signals do not
+modify the phone's text area and do not depend on the append-Enter checkbox.
 
 Payload capacity excludes transport metadata. Total write bytes:
 `N + 20 + 7*ceil(N/13) + 5`; at N=4096 this is 6333 bytes, at N=0 it is 25.

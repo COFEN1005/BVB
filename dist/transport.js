@@ -88,12 +88,17 @@ export class Bridge {
       this.mouseWrite = null;
     }
   }
-  async sendBackspace() {
-    if (!this.ready || !this.key || this.busy || this.keyWrite) throw new Error('Backspaceを送信できません');
-    if (this.mouseWrite) await this.mouseWrite;
-    if (!this.ready || this.busy) throw new Error('Backspaceを送信できません');
+  async sendBackspace() { return this.sendKey(1, 'Backspace'); }
+  async sendEnter() { return this.sendKey(2, '改行'); }
+  async sendKey(command, label) {
+    if (!this.ready || !this.key || this.busy || this.keyWrite) throw new Error(`${label}を送信できません`);
+    if (command === 2 && !(this.features & 64)) throw new Error('改行信号には更新したESP32スケッチが必要です');
     const device = this.device, key = this.key;
-    const write = bounded(key.writeValueWithResponse(new Uint8Array([1])), 2000);
+    const write = (async () => {
+      if (this.mouseWrite) await this.mouseWrite;
+      if (!this.ready || this.busy) throw new Error(`${label}を送信できません`);
+      await bounded(key.writeValueWithResponse(new Uint8Array([command])), 2000);
+    })();
     this.keyWrite = write;
     try { await write; }
     catch (error) {

@@ -31,7 +31,10 @@
     <div class="options"><label class="enter-option"><input id="enter" type="checkbox" checked role="switch"><span class="switch" aria-hidden="true"></span>Enter</label></div>
     <div class="actions"><button id="chrome" class="secondary" type="button" disabled>Chrome</button><button id="send" class="primary" type="button" disabled>送信<span aria-hidden="true">↗</span></button></div>
     <p id="generic-hint" class="hint" hidden>汎用版を使うにはESP32スケッチの更新が必要です。</p>
-    <button id="pc-backspace" class="secondary pc-backspace" type="button" disabled>⌫ PCでBackspace</button>
+    <div class="pc-key-buttons">
+      <button id="pc-backspace" class="secondary pc-key-button" type="button" disabled>⌫ PCでBackspace</button>
+      <button id="pc-enter" class="secondary pc-key-button" type="button" disabled>↵ PCで改行</button>
+    </div>
     <p id="backspace-hint" class="hint" hidden>Backspaceを使うにはESP32スケッチの更新が必要です。</p>
     <p id="message" role="status" aria-live="polite"></p>
     <details id="mouse-panel" class="mouse-panel">

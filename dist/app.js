@@ -43,6 +43,8 @@ function update() {
   $('connect').setAttribute('aria-label', bridge.ready ? 'ESP32から切断' : 'ESP32に接続');
   $('pc-backspace').disabled = !bridge.ready || !bridge.key || bridge.busy || !!bridge.keyWrite || document.hidden;
   $('pc-backspace').title = bridge.ready && !bridge.key ? 'Backspaceには更新したESP32スケッチが必要です' : '';
+  $('pc-enter').disabled = !bridge.ready || !bridge.key || !(bridge.features & 64) || bridge.busy || !!bridge.keyWrite || document.hidden;
+  $('pc-enter').title = bridge.ready && !(bridge.features & 64) ? '改行信号には更新したESP32スケッチが必要です' : '';
   $('backspace-hint').hidden = !bridge.ready || !!bridge.key;
   updateHexSetup();
   updateMouse();
@@ -109,6 +111,19 @@ const backspaceButton = $('pc-backspace');
 backspaceButton.addEventListener('pointerdown', event => { if (event.button === 0) void sendBackspace(); });
 backspaceButton.addEventListener('click', event => { if (event.detail === 0) void sendBackspace(); });
 backspaceButton.addEventListener('contextmenu', event => event.preventDefault());
+async function sendPcEnter() {
+  if ($('pc-enter').disabled) return;
+  $('pc-enter').disabled = true;
+  try {
+    await bridge.sendEnter();
+    message('PCへ改行を送信しました');
+  } catch (error) { message(error.message || '改行を送信できませんでした', true); }
+  update();
+}
+const pcEnterButton = $('pc-enter');
+pcEnterButton.addEventListener('pointerdown', event => { if (event.button === 0) void sendPcEnter(); });
+pcEnterButton.addEventListener('click', event => { if (event.detail === 0) void sendPcEnter(); });
+pcEnterButton.addEventListener('contextmenu', event => event.preventDefault());
 $('clear').addEventListener('click', () => { $('text').value = ''; message(''); update(); schedulePhrase(); $('text').focus(); });
 $('enter').checked = settings.enter;
 $('enter').addEventListener('change', () => { settings.enter = $('enter').checked; save(); });

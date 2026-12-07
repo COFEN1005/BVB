@@ -38,7 +38,8 @@ textarea::placeholder { color: var(--muted); opacity: .7; }
 .secondary { color: var(--text); background: transparent; border: 1px solid var(--border); }
 #send { display: flex; align-items: center; justify-content: center; gap: 28px; }
 #send span { font-size: 21px; font-weight: 400; }
-.pc-backspace { width: 100%; margin-top: 12px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.pc-key-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.pc-key-button { min-width: 0; padding: 0 6px; font-size: 14px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #message { min-height: 40px; margin: 18px 3px 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
 #message.error { color: var(--danger); }
 .mouse-panel { border: 1px solid var(--border); border-radius: 18px; background: var(--surface); padding: 0 14px 14px; }
