@@ -87,16 +87,23 @@ payloads are fully validated before any HID keypress.
 
 The Key characteristic accepts these commands: one byte `01` sends USB HID
 Backspace; `02` sends Shift+Enter; `03` media Play/Pause; `04` next track; `05`
-previous track; `06` volume down; `07` volume up. Shift+Enter requires feature
-bit 64; media controls require bit 128. These key signals do not modify the
+previous track; `06` volume down; `07` volume up; `08` sends Escape. Shift+Enter requires feature
+bit 64; media controls, Escape, and Game Pad require bit 128. These key signals do not modify the
 phone's text area and do not depend on the append-Enter checkbox.
+
+Game Pad modifier commands `09`/`0A` press/release Left Shift, and `0B`/`0C`
+press/release Left Control. Direction updates preserve modifiers while replacing
+the currently held direction keys.
 
 Game Pad direction updates are three bytes: `10`, direction mask, key mapping.
 Mask bits are Up=1, Left=2, Down=4, Right=8; mapping `00` is W/A/S/D and `01`
 is USB arrow keys. Combined bits press keys together, e.g. Up+Left (`03`) holds
-W+A or Up+Left arrows. Mask `00` releases all direction keys. This command
+W+A or Up+Left arrows. The keys stay held for as long as their direction remains
+active and are released when the stick returns to center (mask `00`). This command
 requires feature bit 128. Mouse action values `05` and `06` on the Mouse
 characteristic click the Back and Forward side buttons and also require bit 128.
+Mouse actions `07`/`08` press/release the right button; `03`/`04` press/release
+the left button, while `01`/`02` perform a single left/right click.
 
 Payload capacity excludes transport metadata. Total write bytes:
 `N + 20 + 7*ceil(N/13) + 5`; at N=4096 this is 6333 bytes, at N=0 it is 25.
