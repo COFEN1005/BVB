@@ -125,7 +125,12 @@ void serviceTransport() {
     if (!connected.load() || packet.generation != generation.load()) continue;
     if (packet.key) {
       if (executing.load() || protocol.state != bvb::Idle || !tud_mounted() || tud_suspended()) continue;
-      Keyboard.pressRaw(packet.data[0] == 1 ? 0x2a : 0x28); // Backspace or Enter usage
+      if (packet.data[0] == 1) {
+        Keyboard.pressRaw(0x2a); // Backspace
+      } else {
+        Keyboard.pressRaw(0xe1); // Left Shift
+        Keyboard.pressRaw(0x28); // Enter; Shift+Enter inserts a line break in chat apps
+      }
       delay(15);
       Keyboard.releaseAll();
       continue;

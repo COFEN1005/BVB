@@ -86,8 +86,8 @@ payloads are fully validated before any HID keypress.
 ## Direct keyboard keys
 
 The Key characteristic accepts one byte: `01` sends USB HID Backspace, and `02`
-sends USB HID Enter. Enter requires feature bit 64. These key signals do not
-modify the phone's text area and do not depend on the append-Enter checkbox.
+sends USB HID Shift+Enter. Shift+Enter requires feature bit 64. These key signals
+do not modify the phone's text area and do not depend on the append-Enter checkbox.
 
 Payload capacity excludes transport metadata. Total write bytes:
 `N + 20 + 7*ceil(N/13) + 5`; at N=4096 this is 6333 bytes, at N=0 it is 25.
