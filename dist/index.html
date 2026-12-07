@@ -74,12 +74,15 @@
     </section>
     <section id="panel-gamepad" class="tab-panel gamepad-panel" role="tabpanel" aria-labelledby="tab-gamepad" hidden>
       <div class="gamepad-toolbar">
-        <span id="gamepad-hint" class="hint">横向きで操作してください</span>
+        <div class="gamepad-modifiers">
+          <button id="gamepad-escape" class="secondary" type="button" disabled>ESC</button>
+          <button id="gamepad-shift" class="secondary" type="button" disabled>SHIFT</button>
+          <button id="gamepad-ctrl" class="secondary" type="button" disabled>CTRL</button>
+        </div>
         <label class="gamepad-key-mode">移動キー<select id="gamepad-key-mode"><option value="wasd">WASD</option><option value="arrows">↑↓←→</option></select></label>
         <div class="gamepad-clicks">
           <button id="gamepad-left" class="secondary" type="button" disabled>左クリック</button>
           <button id="gamepad-right" class="secondary" type="button" disabled>右クリック</button>
-          <button id="gamepad-escape" class="secondary" type="button" disabled>Esc</button>
         </div>
       </div>
       <p class="rotate-hint">iPhoneを横向きにするとゲームパッドを使えます</p>
@@ -100,6 +103,8 @@
         <label class="field">テーマ<select id="theme"><option value="light">ライト</option><option value="dark">ダーク</option></select></label>
         <label class="field">スクロール方向を逆にする<input id="reverse-scroll" type="checkbox"></label>
         <p class="hint">初期設定は指を上へ動かすと画面が下へ、下へ動かすと画面が上へスクロールします。</p>
+        <label class="stack">マウス移動速度 <span id="mouse-speed-value">1.35×</span><input id="mouse-speed" type="range" min="0.5" max="3" step="0.05" value="1.35"></label>
+        <p class="hint">数値を上げると、同じ指の移動でカーソルが大きく動きます。</p>
         <label class="field">送信先<select id="target"><option value="search">Chrome検索</option><option value="generic">汎用版（Windows）</option><option value="legacy">従来入力</option></select></label>
         <p class="hint">Chrome検索はGoogle検索URLを入力します。EnterがOFFのときは、日本語の生テキストではなくURLがアドレスバーに残ります。</p>
         <p class="hint">汎用版はPCで選択中のDiscordなどへ入力します。Windowsのレジストリ「HKEY_CURRENT_USER\Control Panel\Input Method」に文字列値「EnableHexNumpad」=「1」を設定し、PCを再起動してください。アプリによって動作差があります。絵文字などU+FFFFを超える文字は対象外です。</p>

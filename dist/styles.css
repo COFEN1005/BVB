@@ -1,6 +1,6 @@
 :root { color-scheme: light; --bg:#f7f9fc; --surface:#fff; --text:#1d2b43; --muted:#738096; --border:#e5eaf2; --accent:#2865e8; --on-accent:#fff; --soft:#edf3ff; --danger:#bb3346; --track:#d9e0eb; }
 :root[data-theme="dark"] { color-scheme:dark; --bg:#111918; --surface:#192422; --text:#edf5f1; --muted:#9bada7; --border:#2b3a35; --accent:#9be7c6; --on-accent:#152b22; --soft:#243a31; --danger:#ffa0ad; --track:#42534c; }
-* { box-sizing:border-box; }
+* { box-sizing:border-box; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
 html,body { width:100%; height:100%; margin:0; overflow:hidden; }
 body { background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",sans-serif; -webkit-font-smoothing:antialiased; overscroll-behavior:none; }
 main { width:min(100%,900px); height:100vh; height:100dvh; margin:0 auto; padding:max(8px,env(safe-area-inset-top)) 14px max(8px,env(safe-area-inset-bottom)); display:flex; flex-direction:column; overflow:hidden; }
@@ -8,6 +8,7 @@ header { min-height:48px; display:flex; align-items:center; gap:10px; margin:0 0
 .brand-logo { display:block; width:94px; height:44px; margin-right:auto; object-fit:contain; mix-blend-mode:multiply; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; -webkit-user-drag:none; }
 :root[data-theme="dark"] .brand-logo { filter:invert(1); mix-blend-mode:screen; }
 button,input,select,textarea { font:inherit; }
+input,textarea { user-select:text; -webkit-user-select:text; }
 button { cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
 button:disabled { opacity:.38; cursor:default; }
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
@@ -52,7 +53,7 @@ textarea::placeholder { color:var(--muted); opacity:.7; }
 .hint { flex-shrink:0; color:var(--muted); font-size:11px; line-height:1.4; margin:2px 0 6px; }
 .mouse-buttons,.mouse-side-buttons { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; flex-shrink:0; margin-bottom:7px; }
 .mouse-buttons button,.mouse-side-buttons button,.gamepad-clicks button { height:44px; padding:0 4px; font-size:14px; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
-.mouse-buttons button.holding { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+.mouse-buttons button.holding,.gamepad-clicks button.holding,.gamepad-modifiers button.holding { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
 .mouse-surfaces { display:grid; flex:1; min-height:0; grid-template-columns:minmax(0,1fr) 68px; gap:8px; }
 .mouse-surface { display:grid; place-items:center; min-height:0; padding:8px; border:1px solid var(--border); border-radius:14px; color:var(--muted); background:var(--soft); text-align:center; font-size:13px; line-height:1.6; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
 .mouse-surface[aria-disabled="false"] { touch-action:none; }
@@ -66,6 +67,8 @@ textarea::placeholder { color:var(--muted); opacity:.7; }
 .gamepad-toolbar .hint { margin:0; }
 .gamepad-key-mode { display:flex; justify-content:flex-end; align-items:center; gap:7px; color:var(--muted); font-size:12px; }
 .gamepad-key-mode select { max-width:110px; padding:7px 8px; border:1px solid var(--border); border-radius:9px; background:var(--surface); color:var(--text); }
+.gamepad-modifiers { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
+.gamepad-modifiers button { height:38px; padding:0 5px; font-size:12px; font-weight:750; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
 .gamepad-clicks { display:grid; grid-column:1 / -1; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
 .gamepad-clicks button { height:40px; }
 .rotate-hint { display:none; margin:auto; color:var(--muted); text-align:center; font-size:14px; }
@@ -86,6 +89,7 @@ fieldset { min-width:0; margin:0; padding:0; border:0; }
 .field { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:14px 0; font-size:13px; }
 .stack { display:grid; gap:8px; font-size:13px; }
 select,input[type="text"],input[type="number"] { min-width:0; padding:9px; border:1px solid var(--border); border-radius:9px; background:var(--bg); color:var(--text); font-size:15px; }
+.stack input[type="range"] { width:100%; accent-color:var(--accent); padding:0; border:0; background:transparent; }
 .field select { max-width:65%; }
 input[type="checkbox"] { width:19px; height:19px; accent-color:var(--accent); }
 .number { display:flex; align-items:center; gap:7px; color:var(--muted); }.number input { width:80px; }
@@ -94,6 +98,6 @@ input[type="checkbox"] { width:19px; height:19px; accent-color:var(--accent); }
 .confirm-actions { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-top:18px; }.confirm-actions button { padding:0 8px; }
 #hex-confirm code { overflow-wrap:anywhere; }
 @media (orientation:portrait) { .gamepad-layout { display:none; } .rotate-hint { display:block; } }
-@media (orientation:landscape) { main { width:min(100%,1100px); padding-left:max(14px,env(safe-area-inset-left)); padding-right:max(14px,env(safe-area-inset-right)); } header { min-height:40px; margin-bottom:5px; } .brand-logo { height:36px; } .mode-tab { height:34px; } .tab-panel { padding-top:6px; } .gamepad-toolbar { grid-template-columns:auto auto 1fr; } .gamepad-clicks { grid-column:auto; grid-template-columns:repeat(3,minmax(0,1fr)); } .gamepad-clicks button { height:38px; } .gamepad-layout { padding:4px 0; } }
+@media (orientation:landscape) { main { width:min(100%,1100px); padding-left:max(14px,env(safe-area-inset-left)); padding-right:max(14px,env(safe-area-inset-right)); } header { min-height:40px; margin-bottom:5px; } .brand-logo { height:36px; } .mode-tab { height:34px; } .tab-panel { padding-top:6px; } .gamepad-toolbar { grid-template-columns:minmax(190px,1fr) auto minmax(190px,1fr); } .gamepad-modifiers button { height:36px; } .gamepad-clicks { grid-column:auto; grid-template-columns:1fr 1fr; } .gamepad-clicks button { height:38px; } .gamepad-layout { padding:4px 0; } }
 @media (max-width:350px) { main { padding-left:9px; padding-right:9px; } .mode-tab { font-size:11px; } .connection { padding:0 8px; } }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
