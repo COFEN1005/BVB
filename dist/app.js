@@ -25,6 +25,21 @@ function applyTheme() {
   document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#111918' : '#f7f9fc';
 }
 applyTheme(); systemTheme.addEventListener('change', () => { if (!settings.theme) applyTheme(); });
+function updateViewportSize() {
+  const viewport = window.visualViewport;
+  document.documentElement.style.setProperty('--app-height', `${viewport?.height || window.innerHeight}px`);
+}
+function refreshViewportLayout() {
+  requestAnimationFrame(() => requestAnimationFrame(updateViewportSize));
+}
+updateViewportSize();
+window.addEventListener('resize', refreshViewportLayout, { passive: true });
+window.addEventListener('orientationchange', refreshViewportLayout, { passive: true });
+window.visualViewport?.addEventListener('resize', refreshViewportLayout, { passive: true });
+function pointerPosition(event) {
+  const viewport = window.visualViewport;
+  return { x: event.clientX + (viewport?.offsetLeft || 0), y: event.clientY + (viewport?.offsetTop || 0) };
+}
 function save() {
   try { localStorage.setItem(storageKey, JSON.stringify(settings)); return true; }
   catch { message('設定を保存できません。この画面でのみ有効です', true); return false; }
@@ -340,23 +355,25 @@ function bindMouseSurface(surface, scrolling) {
   surface.addEventListener('pointerdown', event => {
     if (!canUseMouse() || event.button !== 0 || pointers.has(event.pointerId)) return;
     if ((scrolling && pointers.size) || pointers.size >= 2) { tapEligible = false; return; }
+    const point = pointerPosition(event);
     if (!pointers.size) {
       tapPointer = event.pointerId;
-      startX = event.clientX; startY = event.clientY;
+      startX = point.x; startY = point.y;
       startTime = performance.now(); tapEligible = true;
     } else {
       tapEligible = false;
       moveX = moveY = 0;
     }
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    pointers.set(event.pointerId, point);
     surface.setPointerCapture(event.pointerId);
   });
   surface.addEventListener('pointermove', event => {
     const previous = pointers.get(event.pointerId);
     if (!previous) return;
-    const dx = event.clientX - previous.x, dy = event.clientY - previous.y;
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (event.pointerId === tapPointer && Math.hypot(event.clientX - startX, event.clientY - startY) > 8) tapEligible = false;
+    const point = pointerPosition(event);
+    const dx = point.x - previous.x, dy = point.y - previous.y;
+    pointers.set(event.pointerId, point);
+    if (event.pointerId === tapPointer && Math.hypot(point.x - startX, point.y - startY) > 8) tapEligible = false;
     if (!canUseMouse()) return;
     if (scrolling || pointers.size === 2) {
       const scrollDy = scrolling ? dy : dy / 2;
@@ -438,7 +455,8 @@ let stickPointer;
 function updateStick(event) {
   const rect = stick.getBoundingClientRect();
   const radius = Math.min(rect.width, rect.height) * .36;
-  const dx = event.clientX - (rect.left + rect.width / 2), dy = event.clientY - (rect.top + rect.height / 2);
+  const point = pointerPosition(event);
+  const dx = point.x - (rect.left + rect.width / 2), dy = point.y - (rect.top + rect.height / 2);
   const length = Math.hypot(dx, dy), scale = length > radius ? radius / length : 1;
   knob.style.transform = `translate(calc(-50% + ${dx * scale}px), calc(-50% + ${dy * scale}px))`;
   const dead = radius * .28;
