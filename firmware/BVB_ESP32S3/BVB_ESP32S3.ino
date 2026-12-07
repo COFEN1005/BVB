@@ -99,7 +99,7 @@ class KeyCallbacks : public BLECharacteristicCallbacks {
     const String value = characteristic->getValue();
     if (value.length() != 1 && value.length() != 3) return;
     const uint8_t command = uint8_t(value[0]);
-    if (!((value.length() == 1 && command >= 1 && command <= 7) ||
+    if (!((value.length() == 1 && command >= 1 && command <= 8) ||
           (value.length() == 3 && command == 0x10 && uint8_t(value[1]) <= 15 && uint8_t(value[2]) <= 1))) return;
     Packet packet{};
     packet.generation = generation.load();
@@ -137,6 +137,8 @@ void serviceTransport() {
         const uint8_t usages[4] = { mapping ? 0x52 : 0x1a, mapping ? 0x50 : 0x04,
           mapping ? 0x51 : 0x16, mapping ? 0x4f : 0x07 };
         for (uint8_t bit = 0; bit < 4; ++bit) if (mask & (1 << bit)) Keyboard.pressRaw(usages[bit]);
+        // Keep direction keys held until the next stick state (zero on release).
+        continue;
       } else if (packet.data[0] >= 3 && packet.data[0] <= 7) {
         const uint16_t usage[] = {0, 0, 0, CONSUMER_CONTROL_PLAY_PAUSE,
           CONSUMER_CONTROL_SCAN_NEXT, CONSUMER_CONTROL_SCAN_PREVIOUS,
@@ -144,6 +146,8 @@ void serviceTransport() {
         Consumer.press(usage[packet.data[0]]); delay(25); Consumer.release();
       } else if (packet.data[0] == 1) {
         Keyboard.pressRaw(0x2a); // Backspace
+      } else if (packet.data[0] == 8) {
+        Keyboard.pressRaw(0x29); // Escape
       } else {
         Keyboard.pressRaw(0xe1); // Left Shift
         Keyboard.pressRaw(0x28); // Enter; Shift+Enter inserts a line break in chat apps
