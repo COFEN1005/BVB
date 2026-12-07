@@ -66,6 +66,8 @@ function update() {
   $('pc-enter').disabled = !bridge.ready || !bridge.key || !(bridge.features & 64) || bridge.busy || !!bridge.keyWrite || document.hidden;
   $('pc-enter').title = bridge.ready && !(bridge.features & 64) ? '改行信号には更新したESP32スケッチが必要です' : '';
   const extended = bridge.ready && !!(bridge.features & 128) && !!bridge.key && !bridge.busy && !document.hidden;
+  $('pc-escape').disabled = !extended;
+  $('pc-escape').title = bridge.ready && !(bridge.features & 128) ? 'ESCには最新版ESP32スケッチが必要です' : '';
   $('music-hint').textContent = !bridge.ready ? 'ESP32に接続してください'
     : !(bridge.features & 128) ? 'Music操作には最新版ESP32スケッチの書き込みが必要です'
     : 'PCで再生中の音楽を操作します';
@@ -76,6 +78,7 @@ function update() {
   for (const id of ['gamepad-left','gamepad-right']) $(id).disabled = !bridge.ready || !bridge.mouse || bridge.busy || document.hidden;
   $('gamepad-key-mode').disabled = bridge.busy;
   $('gamepad-stick').setAttribute('aria-disabled', String(!extended));
+  $('gamepad-escape').disabled = !extended;
   if (!extended && gamepadMask) void setGamepadMask(0);
   if (extended && (gamepadMask !== desiredGamepadMask || gamepadMapping !== desiredGamepadMapping)) void setGamepadMask(desiredGamepadMask);
   $('backspace-hint').hidden = !bridge.ready || !!bridge.key;
@@ -158,6 +161,18 @@ const pcEnterButton = $('pc-enter');
 pcEnterButton.addEventListener('pointerdown', event => { if (event.button === 0) void sendPcEnter(); });
 pcEnterButton.addEventListener('click', event => { if (event.detail === 0) void sendPcEnter(); });
 pcEnterButton.addEventListener('contextmenu', event => event.preventDefault());
+async function sendEscape() {
+  if (!bridge.ready || !(bridge.features & 128) || !bridge.key || bridge.busy || document.hidden) return;
+  $('pc-escape').disabled = $('gamepad-escape').disabled = true;
+  try { await bridge.sendKey(8, 'ESC'); message('PCへESCを送信しました'); }
+  catch (error) { message(error.message || 'ESCを送信できませんでした', true); }
+  update();
+}
+for (const id of ['pc-escape','gamepad-escape']) {
+  $(id).addEventListener('pointerdown', event => { if (event.button === 0) void sendEscape(); });
+  $(id).addEventListener('click', event => { if (event.detail === 0) void sendEscape(); });
+  $(id).addEventListener('contextmenu', event => event.preventDefault());
+}
 $('clear').addEventListener('click', () => { $('text').value = ''; message(''); update(); schedulePhrase(); $('text').focus(); });
 $('enter').checked = settings.enter;
 $('enter').addEventListener('change', () => { settings.enter = $('enter').checked; save(); });

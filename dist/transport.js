@@ -100,6 +100,7 @@ export class Bridge {
   async sendKeyPacket(packet, label, extended = false) {
     if (!this.ready || !this.key || this.busy) throw new Error(`${label}を送信できません`);
     if (packet[0] === 2 && !(this.features & 64)) throw new Error('改行信号には更新したESP32スケッチが必要です');
+    if (packet[0] === 8 && !(this.features & 128)) throw new Error('ESCには最新版ESP32スケッチが必要です');
     if (extended && !(this.features & 128)) throw new Error('この操作には更新したESP32スケッチが必要です');
     const device = this.device, key = this.key;
     const write = (async () => {
