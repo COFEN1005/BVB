@@ -81,6 +81,8 @@ textarea::placeholder { color:var(--muted); opacity:.7; }
 .stick-label { position:absolute; color:var(--muted); font-size:12px; pointer-events:none; }
 .stick-up { top:7%; left:50%; transform:translateX(-50%); }.stick-down { bottom:7%; left:50%; transform:translateX(-50%); }.stick-left { left:7%; top:50%; transform:translateY(-50%); }.stick-right { right:7%; top:50%; transform:translateY(-50%); }
 .gamepad-mouse { font-size:14px; }
+.gamepad-space { grid-column:1 / -1; height:40px; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+.gamepad-space.holding { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
 dialog { width:min(480px,calc(100% - 24px)); max-height:calc(100dvh - 30px); overflow:auto; padding:20px; background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:20px; }
 dialog::backdrop { background:#05100c80; }
 .dialog-heading { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
@@ -98,6 +100,6 @@ input[type="checkbox"] { width:19px; height:19px; accent-color:var(--accent); }
 .confirm-actions { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-top:18px; }.confirm-actions button { padding:0 8px; }
 #hex-confirm code { overflow-wrap:anywhere; }
 @media (orientation:portrait) { .gamepad-layout { display:none; } .rotate-hint { display:block; } }
-@media (orientation:landscape) { main { width:min(100%,1100px); padding-left:max(14px,env(safe-area-inset-left)); padding-right:max(14px,env(safe-area-inset-right)); } header { min-height:40px; margin-bottom:5px; } .brand-logo { height:36px; } .mode-tab { height:34px; } .tab-panel { padding-top:6px; } .gamepad-toolbar { grid-template-columns:minmax(190px,1fr) auto minmax(190px,1fr); } .gamepad-modifiers button { height:36px; } .gamepad-clicks { grid-column:auto; grid-template-columns:1fr 1fr; } .gamepad-clicks button { height:38px; } .gamepad-layout { padding:4px 0; } }
+@media (orientation:landscape) { main { width:min(100%,1100px); padding-left:max(14px,env(safe-area-inset-left)); padding-right:max(14px,env(safe-area-inset-right)); } header { min-height:40px; margin-bottom:5px; } .brand-logo { height:36px; } .mode-tab { height:34px; } .tab-panel { padding-top:6px; } .gamepad-toolbar { grid-template-columns:minmax(190px,1fr) auto minmax(190px,1fr); } .gamepad-modifiers button { height:36px; } .gamepad-clicks { grid-column:auto; grid-template-columns:1fr 1fr; } .gamepad-clicks button { height:38px; } .gamepad-layout { grid-template-rows:minmax(0,1fr) 38px; padding:4px 0; } .gamepad-space { height:38px; } }
 @media (max-width:350px) { main { padding-left:9px; padding-right:9px; } .mode-tab { font-size:11px; } .connection { padding:0 8px; } }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }

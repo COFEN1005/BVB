@@ -79,6 +79,7 @@ function update() {
   $('gamepad-key-mode').disabled = bridge.busy;
   $('gamepad-stick').setAttribute('aria-disabled', String(!extended));
   for (const id of ['gamepad-escape','gamepad-shift','gamepad-ctrl']) $(id).disabled = !extended;
+  $('gamepad-space').disabled = !bridge.ready || !bridge.mouse || !(bridge.features & 128) || bridge.busy || document.hidden;
   if (!extended && gamepadMask) void setGamepadMask(0);
   if (extended && (gamepadMask !== desiredGamepadMask || gamepadMapping !== desiredGamepadMapping)) void setGamepadMask(desiredGamepadMask);
   $('backspace-hint').hidden = !bridge.ready || !!bridge.key;
@@ -192,6 +193,23 @@ function bindModifier(id, bit, down, up, label) {
 }
 const releaseShift = bindModifier('gamepad-shift', 1, 9, 10, 'SHIFT');
 const releaseCtrl = bindModifier('gamepad-ctrl', 2, 11, 12, 'CTRL');
+function bindMouseModifier(id, down, up, label) {
+  const button = $(id); let pointer;
+  const release = event => {
+    if (pointer === undefined || (event && event.pointerId !== pointer)) return;
+    pointer = undefined; button.classList.remove('holding');
+    void bridge.sendMouseAction(up, `${label}を離す`).catch(() => {});
+  };
+  button.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || button.disabled || pointer !== undefined) return;
+    pointer = event.pointerId; button.classList.add('holding');
+    button.setPointerCapture(pointer); void bridge.sendMouseAction(down, label).catch(error => message(error.message, true));
+  });
+  for (const name of ['pointerup','pointercancel','lostpointercapture']) button.addEventListener(name, release);
+  button.addEventListener('contextmenu', event => event.preventDefault());
+  return () => release();
+}
+const releaseSpace = bindMouseModifier('gamepad-space', 9, 10, 'SPACE');
 $('clear').addEventListener('click', () => { $('text').value = ''; message(''); update(); schedulePhrase(); $('text').focus(); });
 $('enter').checked = settings.enter;
 $('enter').addEventListener('change', () => { settings.enter = $('enter').checked; save(); });
@@ -446,7 +464,7 @@ $('gamepad-key-mode').addEventListener('change', () => { void setGamepadMask(gam
 for (const tab of document.querySelectorAll('.mode-tab')) tab.addEventListener('click', () => {
   const next = tab.dataset.tab;
   if (activeTab === 'gamepad' && next !== 'gamepad' && gamepadMask) void setGamepadMask(0);
-  if (activeTab === 'gamepad' && next !== 'gamepad') { releaseShift(); releaseCtrl(); }
+  if (activeTab === 'gamepad' && next !== 'gamepad') { releaseShift(); releaseCtrl(); releaseSpace(); }
   activeTab = next;
   for (const item of document.querySelectorAll('.mode-tab')) {
     const selected = item === tab;
@@ -458,7 +476,7 @@ for (const tab of document.querySelectorAll('.mode-tab')) tab.addEventListener('
 document.addEventListener('visibilitychange', () => {
   updateMouse();
   if (document.hidden && gamepadMask) void setGamepadMask(0);
-  if (document.hidden) { releaseShift(); releaseCtrl(); }
+  if (document.hidden) { releaseShift(); releaseCtrl(); releaseSpace(); }
   update();
 });
 update();

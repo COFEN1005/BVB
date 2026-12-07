@@ -88,6 +88,22 @@ export class Bridge {
       this.mouseWrite = null;
     }
   }
+  async sendMouseAction(action, label) {
+    if (!this.ready || !this.mouse || this.busy || !(this.features & 128)) throw new Error(`${label}を送信できません`);
+    const device = this.device, mouse = this.mouse, previous = this.mouseWrite;
+    const write = (async () => {
+      if (previous) await previous.catch(() => {});
+      if (this.keyWrite) await this.keyWrite.catch(() => {});
+      if (!this.ready || this.busy || this.device !== device || this.mouse !== mouse) throw new Error(`${label}を送信できません`);
+      await bounded(mouse.writeValueWithResponse(new Uint8Array([0, 0, 0, action])), 2000);
+    })();
+    this.mouseWrite = write;
+    try { await write; }
+    catch (error) {
+      if (this.device === device && this.mouse === mouse) this.disconnect();
+      throw error;
+    } finally { if (this.mouseWrite === write) this.mouseWrite = null; }
+  }
   async sendBackspace() { return this.sendKey(1, 'Backspace'); }
   async sendEnter() { return this.sendKey(2, '改行'); }
   async sendKey(command, label) {
