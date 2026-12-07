@@ -6,7 +6,7 @@ export const MAX_BYTES = 4096;
 export const CHUNK = 13;
 export const GOOGLE = 'https://www.google.com/search?q=';
 export const OP = Object.freeze({ open: 1, search: 2, legacy: 3, generic: 4, configureHex: 5, resetHex: 6 });
-export const defaults = Object.freeze({ os: '', layout: '', target: 'search', theme: '',
+export const defaults = Object.freeze({ os: '', layout: '', target: 'legacy', theme: '',
   phraseEnabled: true, phrase: 'クロームを開いて', enter: true, reverseScroll: false,
   shortcutMs: 500, launchMs: 2000, focusMs: 350, keyMs: 12 });
 export const timingBounds = Object.freeze({ shortcutMs: [200, 5000], launchMs: [500, 15000],

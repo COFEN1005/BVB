@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f7f9fc">
   <title>BVB</title>
   <script>
-    try { const s = JSON.parse(localStorage.getItem('bvb.settings.v2') || '{}');
+    try { const s = JSON.parse(localStorage.getItem('bvb.settings.v3') || localStorage.getItem('bvb.settings.v2') || '{}');
       document.documentElement.dataset.theme = ['light','dark'].includes(s.theme) ? s.theme : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     } catch { document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; }
   </script>
@@ -35,6 +35,8 @@
           <button id="clear" class="icon" type="button" aria-label="入力をクリア"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 7V4h8v3M4 7h16M6 7l1 13h10l1-13M10 10v7M14 10v7"/></svg></button>
         </div>
       </section>
+      <label class="send-mode-row">送信方法<select id="send-mode" aria-label="送信方法"><option value="legacy">選択中のPCアプリへ（従来入力）</option><option value="generic">汎用版（Windows）</option><option value="search">Chromeで検索</option></select></label>
+      <p class="send-mode-hint">従来入力と汎用版は、PCで選択中のアプリへ送ります。Chrome検索を選んだ場合だけChromeを開きます。</p>
       <div class="options"><label class="enter-option"><input id="enter" type="checkbox" checked role="switch"><span class="switch" aria-hidden="true"></span>送信後にEnter</label></div>
       <div class="actions"><button id="chrome" class="secondary" type="button" disabled>Chrome</button><button id="send" class="primary" type="button" disabled>送信<span aria-hidden="true">↗</span></button></div>
       <p id="generic-hint" class="hint" hidden>汎用版を使うにはESP32スケッチの更新が必要です。</p>

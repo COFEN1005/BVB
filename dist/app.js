@@ -5,10 +5,19 @@ const brandLogo = $('brand-logo');
 brandLogo.addEventListener('contextmenu', event => event.preventDefault());
 brandLogo.addEventListener('dragstart', event => event.preventDefault());
 brandLogo.addEventListener('copy', event => event.preventDefault());
-const storageKey = 'bvb.settings.v2';
+const storageKey = 'bvb.settings.v3';
 let settings = { ...defaults }, composing = false, phraseTimer;
 let activeTab = 'keyboard';
-try { settings = settingsFrom(JSON.parse(localStorage.getItem(storageKey))); } catch { /* usable without storage */ }
+try {
+  const current = localStorage.getItem(storageKey);
+  if (current) settings = settingsFrom(JSON.parse(current));
+  else {
+    const previous = JSON.parse(localStorage.getItem('bvb.settings.v2') || 'null');
+    if (previous?.target === 'search') previous.target = 'legacy';
+    settings = settingsFrom(previous);
+    try { localStorage.setItem(storageKey, JSON.stringify(settings)); } catch { /* usable without storage */ }
+  }
+} catch { /* usable without storage */ }
 const systemTheme = matchMedia('(prefers-color-scheme: dark)');
 function applyTheme() {
   const theme = settings.theme || (systemTheme.matches ? 'dark' : 'light');
@@ -39,6 +48,8 @@ function update() {
   $('capacity').textContent = error || `${size} / ${MAX_BYTES} B`;
   $('capacity').classList.toggle('over', !!error || size > MAX_BYTES);
   const blocked = !bridge.ready || bridge.busy || !configured() || composing;
+  $('send-mode').value = settings.target;
+  $('send-mode').disabled = bridge.busy;
   $('chrome').disabled = blocked;
   const genericUnavailable = !emptyEnter && settings.target === 'generic' && bridge.ready && !(bridge.features & 8);
   $('send').disabled = blocked || genericUnavailable || !!error || (!emptyEnter && size === 0) || size > MAX_BYTES;
@@ -150,6 +161,7 @@ pcEnterButton.addEventListener('contextmenu', event => event.preventDefault());
 $('clear').addEventListener('click', () => { $('text').value = ''; message(''); update(); schedulePhrase(); $('text').focus(); });
 $('enter').checked = settings.enter;
 $('enter').addEventListener('change', () => { settings.enter = $('enter').checked; save(); });
+$('send-mode').addEventListener('change', () => { settings.target = $('send-mode').value; save(); update(); });
 $('connect').addEventListener('click', async () => {
   clearTimeout(phraseTimer);
   if (bridge.ready) { bridge.disconnect(); message('切断しました'); return; }
