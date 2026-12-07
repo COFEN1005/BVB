@@ -24,7 +24,7 @@ Capabilities, 16 bytes:
 | Offset | Length | Meaning |
 | --- | --- | --- |
 | 0 | 4 | ASCII `BVB2` |
-| 4 | 1 | Features: 1=open, 2=search, 4=legacy, 8=generic Windows input, 16=Windows HexNumpad setup, 32=reset, 64=direct Enter key; value 7, 15, 31, 63 or 127 |
+| 4 | 1 | Features: 1=open, 2=search, 4=legacy, 8=generic Windows input, 16=Windows HexNumpad setup, 32=reset, 64=direct Enter key, 128=media/Game Pad/side mouse; value 7, 15, 31, 63, 127 or 255 |
 | 5 | 1 | State: 0=idle, 1=receiving, 2=queued, 3=executing |
 | 6 | 2 | Maximum payload: 4096 |
 | 8 | 4 | Random boot identifier |
@@ -85,9 +85,18 @@ payloads are fully validated before any HID keypress.
 
 ## Direct keyboard keys
 
-The Key characteristic accepts one byte: `01` sends USB HID Backspace, and `02`
-sends USB HID Shift+Enter. Shift+Enter requires feature bit 64. These key signals
-do not modify the phone's text area and do not depend on the append-Enter checkbox.
+The Key characteristic accepts these commands: one byte `01` sends USB HID
+Backspace; `02` sends Shift+Enter; `03` media Play/Pause; `04` next track; `05`
+previous track; `06` volume down; `07` volume up. Shift+Enter requires feature
+bit 64; media controls require bit 128. These key signals do not modify the
+phone's text area and do not depend on the append-Enter checkbox.
+
+Game Pad direction updates are three bytes: `10`, direction mask, key mapping.
+Mask bits are Up=1, Left=2, Down=4, Right=8; mapping `00` is W/A/S/D and `01`
+is USB arrow keys. Combined bits press keys together, e.g. Up+Left (`03`) holds
+W+A or Up+Left arrows. Mask `00` releases all direction keys. This command
+requires feature bit 128. Mouse action values `05` and `06` on the Mouse
+characteristic click the Back and Forward side buttons and also require bit 128.
 
 Payload capacity excludes transport metadata. Total write bytes:
 `N + 20 + 7*ceil(N/13) + 5`; at N=4096 this is 6333 bytes, at N=0 it is 25.
