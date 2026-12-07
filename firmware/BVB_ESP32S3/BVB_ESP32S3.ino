@@ -40,6 +40,8 @@ std::atomic<bool> connected{false}, overflowed{false}, usbInterrupted{false}, ex
 struct Packet { uint32_t generation; bool duringExecution; bool mouse; bool key; uint8_t length; uint8_t data[20]; };
 QueueHandle_t packetQueue;
 uint32_t bootId, observedGeneration = 0, requestGeneration = 0;
+uint8_t gamepadMaskHeld = 0, gamepadUsages[4] = {};
+bool gamepadShiftHeld = false, gamepadCtrlHeld = false;
 uint8_t capsSnapshot[16] = {};
 portMUX_TYPE capsMux = portMUX_INITIALIZER_UNLOCKED;
 
@@ -90,7 +92,7 @@ class MouseCallbacks : public BLECharacteristicCallbacks {
     packet.generation = session;
     packet.mouse = true;
     memcpy(packet.data, value.c_str(), 4);
-    if (packet.data[3] <= 6 && xQueueSend(packetQueue, &packet, 0) != pdTRUE) overflowed.store(true);
+    if (packet.data[3] <= 8 && xQueueSend(packetQueue, &packet, 0) != pdTRUE) overflowed.store(true);
   }
 };
 class KeyCallbacks : public BLECharacteristicCallbacks {
@@ -99,7 +101,7 @@ class KeyCallbacks : public BLECharacteristicCallbacks {
     const String value = characteristic->getValue();
     if (value.length() != 1 && value.length() != 3) return;
     const uint8_t command = uint8_t(value[0]);
-    if (!((value.length() == 1 && command >= 1 && command <= 8) ||
+    if (!((value.length() == 1 && command >= 1 && command <= 12) ||
           (value.length() == 3 && command == 0x10 && uint8_t(value[1]) <= 15 && uint8_t(value[2]) <= 1))) return;
     Packet packet{};
     packet.generation = generation.load();
@@ -119,11 +121,13 @@ class ServerCallbacks : public BLEServerCallbacks {
 void serviceTransport() {
   const uint32_t current = generation.load();
   if (current != observedGeneration) {
-    observedGeneration = current; protocol.disconnected(); Keyboard.releaseAll(); Mouse.release(MOUSE_LEFT); Consumer.release();
+    observedGeneration = current; protocol.disconnected(); Keyboard.releaseAll(); Mouse.release(MOUSE_LEFT); Mouse.release(MOUSE_RIGHT); Consumer.release();
+    gamepadMaskHeld = 0; gamepadShiftHeld = gamepadCtrlHeld = false;
   }
   if (overflowed.exchange(false)) {
     usbInterrupted.store(true); protocol.disconnected();
-    xQueueReset(packetQueue); Keyboard.releaseAll(); Mouse.release(MOUSE_LEFT); Consumer.release();
+    xQueueReset(packetQueue); Keyboard.releaseAll(); Mouse.release(MOUSE_LEFT); Mouse.release(MOUSE_RIGHT); Consumer.release();
+    gamepadMaskHeld = 0; gamepadShiftHeld = gamepadCtrlHeld = false;
   }
   Packet packet;
   // Bounded work prevents a flooding peer from starving cancellation checks.
@@ -132,29 +136,38 @@ void serviceTransport() {
     if (packet.key) {
       if (executing.load() || protocol.state != bvb::Idle || !tud_mounted() || tud_suspended()) continue;
       if (packet.data[0] == 0x10) {
-        Keyboard.releaseAll();
         const uint8_t mask = packet.data[1], mapping = packet.data[2];
         const uint8_t usages[4] = { mapping ? 0x52 : 0x1a, mapping ? 0x50 : 0x04,
           mapping ? 0x51 : 0x16, mapping ? 0x4f : 0x07 };
+        for (uint8_t bit = 0; bit < 4; ++bit) if (gamepadMaskHeld & (1 << bit)) Keyboard.releaseRaw(gamepadUsages[bit]);
+        for (uint8_t bit = 0; bit < 4; ++bit) gamepadUsages[bit] = usages[bit];
         for (uint8_t bit = 0; bit < 4; ++bit) if (mask & (1 << bit)) Keyboard.pressRaw(usages[bit]);
+        gamepadMaskHeld = mask;
         // Keep direction keys held until the next stick state (zero on release).
         continue;
+      } else if (packet.data[0] == 9) {
+        Keyboard.pressRaw(0xe1); gamepadShiftHeld = true; continue;
+      } else if (packet.data[0] == 10) {
+        Keyboard.releaseRaw(0xe1); gamepadShiftHeld = false; continue;
+      } else if (packet.data[0] == 11) {
+        Keyboard.pressRaw(0xe0); gamepadCtrlHeld = true; continue;
+      } else if (packet.data[0] == 12) {
+        Keyboard.releaseRaw(0xe0); gamepadCtrlHeld = false; continue;
       } else if (packet.data[0] >= 3 && packet.data[0] <= 7) {
         const uint16_t usage[] = {0, 0, 0, CONSUMER_CONTROL_PLAY_PAUSE,
           CONSUMER_CONTROL_SCAN_NEXT, CONSUMER_CONTROL_SCAN_PREVIOUS,
           CONSUMER_CONTROL_VOLUME_DECREMENT, CONSUMER_CONTROL_VOLUME_INCREMENT};
         Consumer.press(usage[packet.data[0]]); delay(25); Consumer.release();
       } else if (packet.data[0] == 1) {
-        Keyboard.pressRaw(0x2a); // Backspace
+        Keyboard.pressRaw(0x2a); delay(15); Keyboard.releaseRaw(0x2a); continue;
       } else if (packet.data[0] == 8) {
-        Keyboard.pressRaw(0x29); // Escape
+        Keyboard.pressRaw(0x29); delay(15); Keyboard.releaseRaw(0x29); continue;
       } else {
-        Keyboard.pressRaw(0xe1); // Left Shift
-        Keyboard.pressRaw(0x28); // Enter; Shift+Enter inserts a line break in chat apps
+        if (!gamepadShiftHeld) Keyboard.pressRaw(0xe1); // Shift+Enter inserts a line break in chat apps
+        Keyboard.pressRaw(0x28); delay(15); Keyboard.releaseRaw(0x28);
+        if (!gamepadShiftHeld) Keyboard.releaseRaw(0xe1);
+        continue;
       }
-      delay(15);
-      Keyboard.releaseAll();
-      continue;
     }
     if (packet.mouse) {
       if (executing.load() || protocol.state != bvb::Idle || !tud_mounted() || tud_suspended()) continue;
@@ -169,6 +182,8 @@ void serviceTransport() {
         case 4: Mouse.release(MOUSE_LEFT); break;
         case 5: Mouse.click(MOUSE_BACKWARD); break;
         case 6: Mouse.click(MOUSE_FORWARD); break;
+        case 7: Mouse.press(MOUSE_RIGHT); break;
+        case 8: Mouse.release(MOUSE_RIGHT); break;
       }
       continue;
     }
@@ -299,12 +314,13 @@ void loop() {
   serviceTransport();
   if (protocol.begin()) {
     executing.store(true);
-    Mouse.release(MOUSE_LEFT);
+    Mouse.release(MOUSE_LEFT); Mouse.release(MOUSE_RIGHT);
     publishCaps();
     usbInterrupted.store(false);
     KeyboardSink sink(requestGeneration, protocol.request.keyMs, protocol.request.layout == 1);
     const bool ok = bvb::runHid(protocol.request, sink);
     Keyboard.releaseAll();
+    gamepadMaskHeld = 0; gamepadShiftHeld = gamepadCtrlHeld = false;
     protocol.complete(ok); publishCaps();
     executing.store(false);
   }
