@@ -184,6 +184,8 @@ void serviceTransport() {
         case 6: Mouse.click(MOUSE_FORWARD); break;
         case 7: Mouse.press(MOUSE_RIGHT); break;
         case 8: Mouse.release(MOUSE_RIGHT); break;
+        case 9: Keyboard.pressRaw(0x2c); break;
+        case 10: Keyboard.releaseRaw(0x2c); break;
       }
       continue;
     }
