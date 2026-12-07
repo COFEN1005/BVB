@@ -92,7 +92,7 @@ class MouseCallbacks : public BLECharacteristicCallbacks {
     packet.generation = session;
     packet.mouse = true;
     memcpy(packet.data, value.c_str(), 4);
-    if (packet.data[3] <= 8 && xQueueSend(packetQueue, &packet, 0) != pdTRUE) overflowed.store(true);
+    if (packet.data[3] <= 10 && xQueueSend(packetQueue, &packet, 0) != pdTRUE) overflowed.store(true);
   }
 };
 class KeyCallbacks : public BLECharacteristicCallbacks {
