@@ -91,7 +91,7 @@ previous track; `06` volume down; `07` volume up; `08` sends Escape. Shift+Enter
 bit 64; media controls, Escape, and Game Pad require bit 128. These key signals do not modify the
 phone's text area and do not depend on the append-Enter checkbox.
 
-Game Pad modifier commands `09`/`0A` press/release Left Shift, and `0B`/`0C`
+Game Pad modifier commands `09`/`0A` press/release Left Shift and `0B`/`0C`
 press/release Left Control. Direction updates preserve modifiers while replacing
 the currently held direction keys.
 
@@ -103,7 +103,8 @@ active and are released when the stick returns to center (mask `00`). This comma
 requires feature bit 128. Mouse action values `05` and `06` on the Mouse
 characteristic click the Back and Forward side buttons and also require bit 128.
 Mouse actions `07`/`08` press/release the right button; `03`/`04` press/release
-the left button, while `01`/`02` perform a single left/right click.
+the left button, while `01`/`02` perform a single left/right click. On the Mouse
+characteristic, `09`/`0A` hold/release USB Space for the Game Pad spacebar.
 
 Payload capacity excludes transport metadata. Total write bytes:
 `N + 20 + 7*ceil(N/13) + 5`; at N=4096 this is 6333 bytes, at N=0 it is 25.
