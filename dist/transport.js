@@ -62,7 +62,7 @@ export class Bridge {
   }
   disconnected() {
     if (this.ready && !this.pending) this.onProgress('切断されました');
-    this.ready = false;
+    this.ready = false; this.inputWrite = null;
     this.pending?.reject(new Error('切断されました。結果不明です'));
     if (this.status && this.listener) this.status.removeEventListener('characteristicvaluechanged', this.listener);
     if (this.device && this.disconnectListener) this.device.removeEventListener('gattserverdisconnected', this.disconnectListener);
@@ -70,39 +70,31 @@ export class Bridge {
     this.onState();
   }
   disconnect() { this.device?.gatt.disconnect(); this.disconnected(); }
-  async sendMouse(x, y, wheel, click) {
-    if (!this.ready || !this.mouse || this.busy || this.mouseWrite) return;
-    if (this.keyWrite) await this.keyWrite;
-    if (!this.ready || this.busy) return;
-    const packet = new Uint8Array([x, y, wheel, click]);
-    const device = this.device;
-    const mouse = this.mouse;
-    const write = bounded(mouse.writeValueWithResponse(packet), 2000);
-    this.mouseWrite = write;
-    try {
-      await write;
-    } catch (error) {
-      if (this.device === device && this.mouse === mouse) this.disconnect();
-      throw error;
-    } finally {
-      this.mouseWrite = null;
-    }
-  }
-  async sendMouseAction(action, label) {
-    if (!this.ready || !this.mouse || this.busy || !(this.features & 128)) throw new Error(`${label}を送信できません`);
-    const device = this.device, mouse = this.mouse, previous = this.mouseWrite;
+  // Only wait on the previous operation. Reading another live queue after
+  // awaiting can leave keyboard and mouse writes waiting on each other.
+  async writeInput(channel, packet, label) {
+    const target = this[channel], previous = this.inputWrite;
     const write = (async () => {
-      if (previous) await previous.catch(() => {});
-      if (this.keyWrite) await this.keyWrite.catch(() => {});
-      if (!this.ready || this.busy || this.device !== device || this.mouse !== mouse) throw new Error(`${label}を送信できません`);
-      await bounded(mouse.writeValueWithResponse(new Uint8Array([0, 0, 0, action])), 2000);
+      if (previous) await previous;
+      if (!this.ready || this[channel] !== target) throw new Error(label + 'を送信できません');
+      await bounded(target.writeValueWithResponse(packet), 2000);
     })();
-    this.mouseWrite = write;
+    this.inputWrite = write;
     try { await write; }
     catch (error) {
-      if (this.device === device && this.mouse === mouse) this.disconnect();
+      if (this[channel] === target) this.disconnect();
       throw error;
-    } finally { if (this.mouseWrite === write) this.mouseWrite = null; }
+    } finally {
+      if (this.inputWrite === write) this.inputWrite = null;
+    }
+  }
+  async sendMouse(x, y, wheel, click) {
+    if (!this.ready || !this.mouse || this.busy) return;
+    return this.writeInput('mouse', new Uint8Array([x, y, wheel, click]), 'Mouse');
+  }
+  async sendMouseAction(action, label) {
+    if (!this.ready || !this.mouse || this.busy || !(this.features & 128)) throw new Error(label + 'を送信できません');
+    return this.sendMouse(0, 0, 0, action);
   }
   async sendBackspace() { return this.sendKey(1, 'Backspace'); }
   async sendEnter() { return this.sendKey(2, '改行'); }
@@ -118,19 +110,7 @@ export class Bridge {
     if (packet[0] === 2 && !(this.features & 64)) throw new Error('改行信号には更新したESP32スケッチが必要です');
     if (packet[0] === 8 && !(this.features & 128)) throw new Error('ESCには最新版ESP32スケッチが必要です');
     if (extended && !(this.features & 128)) throw new Error('この操作には更新したESP32スケッチが必要です');
-    const device = this.device, key = this.key;
-    const write = (async () => {
-      if (this.keyWrite) await this.keyWrite.catch(() => {});
-      if (this.mouseWrite) await this.mouseWrite;
-      if (!this.ready || this.busy) throw new Error(`${label}を送信できません`);
-      await bounded(key.writeValueWithResponse(packet), 2000);
-    })();
-    this.keyWrite = write;
-    try { await write; }
-    catch (error) {
-      if (this.device === device && this.key === key) this.disconnect();
-      throw error;
-    } finally { if (this.keyWrite === write) this.keyWrite = null; }
+    return this.writeInput('key', packet, label);
   }
   receive(v) {
     const p = this.pending;
@@ -150,8 +130,7 @@ export class Bridge {
     this.busy = true; this.onState();
     let timer;
     try {
-      if (this.mouseWrite) await this.mouseWrite;
-      if (this.keyWrite) await this.keyWrite;
+      if (this.inputWrite) await this.inputWrite;
       const caps = parseCaps(await bounded(this.capability.readValue()));
       if (caps.state || caps.boot !== this.boot) throw new Error('ESP32の状態が変わりました。再接続してください');
       const id = Math.max(caps.lastId, this.lastId) + 1;

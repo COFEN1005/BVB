@@ -139,9 +139,17 @@ void serviceTransport() {
         const uint8_t mask = packet.data[1], mapping = packet.data[2];
         const uint8_t usages[4] = { mapping ? 0x52 : 0x1a, mapping ? 0x50 : 0x04,
           mapping ? 0x51 : 0x16, mapping ? 0x4f : 0x07 };
-        for (uint8_t bit = 0; bit < 4; ++bit) if (gamepadMaskHeld & (1 << bit)) Keyboard.releaseRaw(gamepadUsages[bit]);
-        for (uint8_t bit = 0; bit < 4; ++bit) gamepadUsages[bit] = usages[bit];
-        for (uint8_t bit = 0; bit < 4; ++bit) if (mask & (1 << bit)) Keyboard.pressRaw(usages[bit]);
+        // Keep shared directions down across transitions such as W -> WA -> A.
+        uint8_t keep = gamepadMaskHeld & mask;
+        for (uint8_t bit = 0; bit < 4; ++bit) {
+          const uint8_t flag = 1u << bit;
+          if (gamepadUsages[bit] != usages[bit]) keep &= ~flag;
+          if ((gamepadMaskHeld & flag) && !(keep & flag)) Keyboard.releaseRaw(gamepadUsages[bit]);
+        }
+        for (uint8_t bit = 0; bit < 4; ++bit) {
+          gamepadUsages[bit] = usages[bit];
+          if ((mask & ~keep) & (1u << bit)) Keyboard.pressRaw(usages[bit]);
+        }
         gamepadMaskHeld = mask;
         // Keep direction keys held until the next stick state (zero on release).
         continue;
