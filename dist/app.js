@@ -269,7 +269,7 @@ $('connect').addEventListener('click', async () => {
   catch (e) { message(e.message || '接続できませんでした', true); }
 });
 const fields = { pad1: 'bind1', pad2: 'bind2', pad3: 'bind3', os: 'os', layout: 'layout', theme: 'theme', target: 'target', phrase: 'phrase',
-  mouseSpeed: 'mouse-speed', shortcutMs: 'shortcut-ms', launchMs: 'launch-ms', focusMs: 'focus-ms', keyMs: 'key-ms' };
+  tapAction: 'tap-action', mouseSpeed: 'mouse-speed', shortcutMs: 'shortcut-ms', launchMs: 'launch-ms', focusMs: 'focus-ms', keyMs: 'key-ms' };
 $('settings-open').addEventListener('click', () => {
   if (activeTab === 'custom') editor.release();
   if (activeTab === 'gamepad') { releaseStick(); releaseShift(); releaseCtrl(); releaseSpace(); releasePadKeys(); updateMouse(true); }
@@ -430,7 +430,11 @@ function bindMouseSurface(surface, scrolling, field = null) {
   });
   surface.addEventListener('pointerup', event => {
     if (!pointers.delete(event.pointerId)) return;
-    if (field?.tap !== false && !(field && editor.dragging()) && !scrolling && event.pointerId === tapPointer && tapEligible && !leftHeld && performance.now() - startTime < 500) mouseAction(1);
+    const action = field ? (field.tap === false ? 'off' : field.tapAction || 'left') : settings.tapAction;
+    if (action !== 'off' && !scrolling && event.pointerId === tapPointer && tapEligible &&
+        !leftHeld && !rightHeld && !(field && editor.dragging()) && performance.now() - startTime < 500) {
+      mouseAction(action === 'right' ? 2 : 1);
+    }
     if (!pointers.size) tapEligible = false;
   });
   for (const name of ['pointercancel', 'lostpointercapture']) {

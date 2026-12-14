@@ -13,7 +13,7 @@ export const padKeys = new Map([
   ['→', 79], ['←', 80], ['↓', 81], ['↑', 82]
 ]);
 export const defaults = Object.freeze({ os: '', layout: '', target: 'legacy', theme: '',
-  phraseEnabled: true, phrase: 'クロームを開いて', enter: true, reverseScroll: false,
+  phraseEnabled: true, phrase: 'クロームを開いて', enter: true, reverseScroll: false, tapAction: 'left',
   pad1: 'Q', pad2: 'E', pad3: 'R', mouseSpeed: 1.35, shortcutMs: 500, launchMs: 2000, focusMs: 350, keyMs: 12 });
 export const timingBounds = Object.freeze({ shortcutMs: [200, 5000], launchMs: [500, 15000],
   focusMs: [100, 5000], keyMs: [8, 100] });
@@ -22,7 +22,7 @@ export function settingsFrom(value) {
   const s = { ...defaults };
   if (!value || typeof value !== 'object') return s;
   for (const [key, values] of Object.entries({ os: ['windows', 'mac'], layout: ['us', 'jis'],
-    target: ['search', 'legacy', 'generic'], theme: ['light', 'dark'] })) {
+    tapAction: ['left','right','off'], target: ['search', 'legacy', 'generic'], theme: ['light', 'dark'] })) {
     if (values.includes(value[key])) s[key] = value[key];
   }
   for (const key of ['enter', 'phraseEnabled', 'reverseScroll']) if (typeof value[key] === 'boolean') s[key] = value[key];

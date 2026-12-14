@@ -209,7 +209,7 @@ export function createEditor({bridge, message, bindMouseSurface, resetMouse, sel
     $('part-key').value = p.key;
     $('part-mouse').hidden = !p.field;
     speed.value = p.mouseSpeed; speed.oninput();
-    $('part-tap').checked = p.tap;
+    $('part-tap').value = p.tap === false ? 'off' : p.tapAction || 'left';
     $('part-reverse').checked = p.reverseScroll;
     $('part-width').value = +p.w.toFixed(2);
     $('part-height').value = +p.h.toFixed(2);
@@ -230,7 +230,7 @@ export function createEditor({bridge, message, bindMouseSurface, resetMouse, sel
       }
     }
     if (!found) { x=(100-w)/2; y=(100-h)/2; }
-    configure({field,x,y,w,h,name:'',key:['Q','E','R'][n%3],mouseSpeed:pref.mouseSpeed,reverseScroll:pref.reverseScroll,tap:true});
+    configure({field,x,y,w,h,name:'',key:['Q','E','R'][n%3],mouseSpeed:pref.mouseSpeed,reverseScroll:pref.reverseScroll,tap:pref.tapAction !== 'off',tapAction:pref.tapAction});
   }
   $('deck-button').onclick = () => insert(false);
   $('deck-field').onclick = () => insert(true);
@@ -238,7 +238,7 @@ export function createEditor({bridge, message, bindMouseSurface, resetMouse, sel
     e.preventDefault();
     const p = selected;
     p.name = $('part-name').value.trim(); p.key = $('part-key').value;
-    p.mouseSpeed = Number(speed.value); p.tap = $('part-tap').checked; p.reverseScroll = $('part-reverse').checked;
+    p.mouseSpeed = Number(speed.value); p.tapAction = $('part-tap').value; p.tap = p.tapAction !== 'off'; p.reverseScroll = $('part-reverse').checked;
     p.w = clamp(Number($('part-width').value),minWidth,100);
     p.h = clamp(Number($('part-height').value),minHeight,100);
     p.x = Math.min(p.x,100-p.w); p.y = Math.min(p.y,100-p.h);

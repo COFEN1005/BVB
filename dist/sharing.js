@@ -20,8 +20,11 @@ function layout(data, specials) {
     if (!field && !specials.has(key) && !padKeys.has(key)) invalid();
     if (field && (!Number.isFinite(mouseSpeed) || mouseSpeed<.25 || mouseSpeed>4 ||
         typeof tap !== 'boolean' || typeof reverseScroll !== 'boolean')) invalid();
+    // Earlier .uni files only stored the tap enable switch.
+    const tapAction = p.tapAction === undefined ? (tap ? 'left' : 'off') : p.tapAction;
+    if (field && !['left','right','off'].includes(tapAction)) invalid();
     return {x,y,w,h,field,name:p.name,key:field?'Q':key,
-      mouseSpeed:field?mouseSpeed:1,tap:field?tap:true,reverseScroll:field?reverseScroll:false};
+      mouseSpeed:field?mouseSpeed:1,tap:field?tapAction !== 'off':true,tapAction:field?tapAction:'left',reverseScroll:field?reverseScroll:false};
   })};
 }
 
@@ -92,7 +95,7 @@ export function setupSharing({add,newDeck,place,specials,release,getDecks,curren
         place(block,p); map.append(block);
         const item = document.createElement('li');
         item.textContent = (p.name ? p.name + ' → ' : '') + (p.field ?
-          'マウス ' + p.mouseSpeed + '×' + (p.tap?'・タップ有効':'・タップ無効') + (p.reverseScroll?'・反転':'') : p.key);
+          'マウス ' + p.mouseSpeed + '×' + (p.tap ? (p.tapAction === 'right' ? '・右クリック' : '・左クリック') : '・タップ無効') + (p.reverseScroll?'・反転':'') : p.key);
         list.append(item);
         if (p.field) fields++;
       }

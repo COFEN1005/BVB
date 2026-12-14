@@ -142,7 +142,7 @@
       <label class="field" id="part-key-row">割り当て<select id="part-key"></select></label>
       <fieldset id="part-mouse">
         <label class="field">移動感度 <output id="part-speed-label"></output><input id="part-speed" type="range" min=".25" max="4" step=".05"></label>
-        <label class="field">タップで左クリック<input id="part-tap" type="checkbox"></label>
+        <label class="field">タップ時の動作<select id="part-tap"><option value="left">左クリック</option><option value="right">右クリック</option><option value="off">無効</option></select></label>
         <label class="field">2本指スクロールを反転<input id="part-reverse" type="checkbox"></label>
       </fieldset>
       <div class="part-size">
@@ -168,6 +168,8 @@
         <label class="field">PCの配列<select id="layout"><option value="">選択してください</option><option value="jis">日本語 JIS</option><option value="us">英語 US</option></select></label>
         <p class="hint">PCは英数入力にしてください。スマホのOSからは判定しません。</p>
         <label class="field">テーマ<select id="theme"><option value="light">ライト</option><option value="dark">ダーク</option></select></label>
+        <label class="field">タップ時の動作<select id="tap-action"><option value="left">左クリック</option><option value="right">右クリック</option><option value="off">無効</option></select></label>
+        <p class="hint">Mouse と Game Pad に共通です。カスタムタブではマウスフィールドごとに変更できます。</p>
         <label class="field">スクロール方向を逆にする<input id="reverse-scroll" type="checkbox"></label>
         <p class="hint">初期設定は指を上へ動かすと画面が下へ、下へ動かすと画面が上へスクロールします。</p>
         <label class="stack">マウス移動速度 <span id="mouse-speed-value">1.35×</span><input id="mouse-speed" type="range" min="0.5" max="3" step="0.05" value="1.35"></label>
