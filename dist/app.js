@@ -1,4 +1,4 @@
-import { defaults, settingsFrom, timingBounds, payloadFor, MAX_BYTES, isPhrase, normalizePhrase, PhraseGate, wheelDelta } from './core.js';
+import { padKeys, defaults, settingsFrom, timingBounds, payloadFor, MAX_BYTES, isPhrase, normalizePhrase, PhraseGate, wheelDelta } from './core.js';
 import { Bridge } from './transport.js';
 const $ = id => document.getElementById(id);
 const brandLogo = $('brand-logo');
@@ -37,8 +37,8 @@ window.addEventListener('resize', refreshViewportLayout, { passive: true });
 window.addEventListener('orientationchange', refreshViewportLayout, { passive: true });
 window.visualViewport?.addEventListener('resize', refreshViewportLayout, { passive: true });
 function pointerPosition(event) {
-  const viewport = window.visualViewport;
-  return { x: event.clientX + (viewport?.offsetLeft || 0), y: event.clientY + (viewport?.offsetTop || 0) };
+  // client coordinates and getBoundingClientRect share the same origin.
+  return { x: event.clientX, y: event.clientY };
 }
 function save() {
   try { localStorage.setItem(storageKey, JSON.stringify(settings)); return true; }
@@ -51,7 +51,7 @@ document.addEventListener('dragstart', event => event.preventDefault(), true);
 const gate = new PhraseGate();
 const bridge = new Bridge(() => {
   clearTimeout(phraseTimer);
-  if (!bridge.ready) { gamepadMask = desiredGamepadMask = 0; gamepadMapping = desiredGamepadMapping = 0; stickPointer = undefined; }
+  if (!bridge.ready) { releasePadKeys(); gamepadMask = desiredGamepadMask = 0; gamepadMapping = desiredGamepadMapping = 0; stickPointer = undefined; }
   update(); observePhrase();
 }, text => message(text));
 function configured() { return !!settings.os && !!settings.layout; }
@@ -91,6 +91,11 @@ function update() {
     : 'PCで再生中の音楽を操作します';
   for (const id of ['music-previous','music-toggle','music-next','music-volume-down','music-volume-up']) $(id).disabled = !extended;
   for (const id of ['gamepad-left','gamepad-right']) $(id).disabled = !bridge.ready || !bridge.mouse || bridge.busy || document.hidden;
+  for (const id of ['pad1','pad2','pad3']) {
+    $(id).textContent = settings[id];
+    $(id).disabled = !extended || !bridge.pad;
+  }
+  $('pad-update').hidden = !bridge.ready || !!bridge.pad;
   $('gamepad-key-mode').disabled = bridge.busy;
   $('gamepad-stick').setAttribute('aria-disabled', String(!extended));
   for (const id of ['gamepad-escape','gamepad-shift','gamepad-ctrl']) $(id).disabled = !extended;
@@ -206,6 +211,33 @@ function bindModifier(id, bit, down, up, label) {
   button.addEventListener('contextmenu', event => event.preventDefault());
   return () => release();
 }
+const padReleases = [1, 2, 3].map(index => {
+  const button = $('pad' + index), select = $('bind' + index);
+  for (const key of padKeys.keys()) select.add(new Option(key, key));
+  let pointer;
+  function send(usage) {
+    if (!bridge.ready || !bridge.pad || bridge.busy) return;
+    void bridge.writeInput('pad', new Uint8Array([index - 1, usage]), 'Game Pad')
+      .catch(error => message(error.message, true));
+  }
+  function release(event) {
+    if (pointer === undefined || (event && pointer !== event.pointerId)) return;
+    pointer = undefined;
+    button.classList.remove('holding');
+    send(0);
+  }
+  button.addEventListener('pointerdown', event => {
+    if (button.disabled || event.button !== 0 || pointer !== undefined) return;
+    button.setPointerCapture(event.pointerId);
+    pointer = event.pointerId;
+    button.classList.add('holding');
+    send(padKeys.get(settings[button.id]));
+  });
+  for (const name of ['pointerup','pointercancel','lostpointercapture']) button.addEventListener(name, release);
+  button.addEventListener('contextmenu', event => event.preventDefault());
+  return release;
+});
+function releasePadKeys() { for (const release of padReleases) release(); }
 const releaseShift = bindModifier('gamepad-shift', 1, 9, 10, 'SHIFT');
 const releaseCtrl = bindModifier('gamepad-ctrl', 2, 11, 12, 'CTRL');
 function bindMouseModifier(id, down, up, label) {
@@ -235,9 +267,10 @@ $('connect').addEventListener('click', async () => {
   try { await bridge.connect(); message(configured() ? '接続しました' : '設定で対象PCと配列を選択してください'); }
   catch (e) { message(e.message || '接続できませんでした', true); }
 });
-const fields = { os: 'os', layout: 'layout', theme: 'theme', target: 'target', phrase: 'phrase',
+const fields = { pad1: 'bind1', pad2: 'bind2', pad3: 'bind3', os: 'os', layout: 'layout', theme: 'theme', target: 'target', phrase: 'phrase',
   mouseSpeed: 'mouse-speed', shortcutMs: 'shortcut-ms', launchMs: 'launch-ms', focusMs: 'focus-ms', keyMs: 'key-ms' };
 $('settings-open').addEventListener('click', () => {
+  if (activeTab === 'gamepad') { releaseStick(); releaseShift(); releaseCtrl(); releaseSpace(); releasePadKeys(); updateMouse(true); }
   clearTimeout(phraseTimer);
   for (const [key, id] of Object.entries(fields)) $(id).value = key === 'theme' ? document.documentElement.dataset.theme : settings[key];
   $('mouse-speed-value').textContent = `${Number(settings.mouseSpeed).toFixed(2).replace(/0$/, '').replace(/\.0$/, '')}×`;
@@ -498,7 +531,7 @@ function releaseStick(event) {
 for (const name of ['pointerup','pointercancel','lostpointercapture']) stick.addEventListener(name, releaseStick);
 window.addEventListener('blur', () => {
   if (activeTab !== 'gamepad') return;
-  releaseStick(); releaseShift(); releaseCtrl(); releaseSpace();
+  releaseStick(); releaseShift(); releaseCtrl(); releaseSpace(); releasePadKeys();
   updateMouse(true);
 });
 stick.addEventListener('contextmenu', event => event.preventDefault());
@@ -507,7 +540,7 @@ for (const tab of document.querySelectorAll('.mode-tab')) tab.addEventListener('
   const next = tab.dataset.tab;
   if (activeTab !== next) updateMouse(true);
   if (activeTab === 'gamepad' && next !== 'gamepad') releaseStick();
-  if (activeTab === 'gamepad' && next !== 'gamepad') { releaseShift(); releaseCtrl(); releaseSpace(); }
+  if (activeTab === 'gamepad' && next !== 'gamepad') { releaseShift(); releaseCtrl(); releaseSpace(); releasePadKeys(); }
   activeTab = next;
   for (const item of document.querySelectorAll('.mode-tab')) {
     const selected = item === tab;
@@ -519,7 +552,7 @@ for (const tab of document.querySelectorAll('.mode-tab')) tab.addEventListener('
 document.addEventListener('visibilitychange', () => {
   updateMouse();
   if (document.hidden) releaseStick();
-  if (document.hidden) { releaseShift(); releaseCtrl(); releaseSpace(); }
+  if (document.hidden) { releaseShift(); releaseCtrl(); releaseSpace(); releasePadKeys(); }
   update();
 });
 update();

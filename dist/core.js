@@ -6,9 +6,15 @@ export const MAX_BYTES = 4096;
 export const CHUNK = 13;
 export const GOOGLE = 'https://www.google.com/search?q=';
 export const OP = Object.freeze({ open: 1, search: 2, legacy: 3, generic: 4, configureHex: 5, resetHex: 6 });
+export const padKeys = new Map([
+  ...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890', (key, index) => [key, 4 + index]),
+  ['Enter', 40], ['Tab', 43],
+  ...Array.from({ length: 12 }, (_, i) => ['F' + (i + 1), 58 + i]),
+  ['→', 79], ['←', 80], ['↓', 81], ['↑', 82]
+]);
 export const defaults = Object.freeze({ os: '', layout: '', target: 'legacy', theme: '',
   phraseEnabled: true, phrase: 'クロームを開いて', enter: true, reverseScroll: false,
-  mouseSpeed: 1.35, shortcutMs: 500, launchMs: 2000, focusMs: 350, keyMs: 12 });
+  pad1: 'Q', pad2: 'E', pad3: 'R', mouseSpeed: 1.35, shortcutMs: 500, launchMs: 2000, focusMs: 350, keyMs: 12 });
 export const timingBounds = Object.freeze({ shortcutMs: [200, 5000], launchMs: [500, 15000],
   focusMs: [100, 5000], keyMs: [8, 100] });
 
@@ -20,6 +26,7 @@ export function settingsFrom(value) {
     if (values.includes(value[key])) s[key] = value[key];
   }
   for (const key of ['enter', 'phraseEnabled', 'reverseScroll']) if (typeof value[key] === 'boolean') s[key] = value[key];
+  for (const id of ['pad1','pad2','pad3']) if (padKeys.has(value[id])) s[id] = value[id];
   if (Number.isFinite(value.mouseSpeed) && value.mouseSpeed >= 0.5 && value.mouseSpeed <= 3) s.mouseSpeed = Math.round(value.mouseSpeed * 100) / 100;
   if (typeof value.phrase === 'string' && value.phrase.length <= 100 && normalizePhrase(value.phrase)) s.phrase = value.phrase;
   for (const [key, [min, max]] of Object.entries(timingBounds)) {

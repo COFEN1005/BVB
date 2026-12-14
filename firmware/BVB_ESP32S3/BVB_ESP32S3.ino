@@ -31,6 +31,8 @@ static constexpr char CAPS_UUID[] = "7f510004-6f3b-4f37-9d9a-6c7f5f11b001";
 static constexpr char MOUSE_UUID[] = "7f510005-6f3b-4f37-9d9a-6c7f5f11b001";
 static constexpr char KEY_UUID[] = "7f510006-6f3b-4f37-9d9a-6c7f5f11b001";
 
+static constexpr char PAD_UUID[] = "7f510007-6f3b-4f37-9d9a-6c7f5f11b001";
+
 USBHIDKeyboard Keyboard;
 USBHIDMouse Mouse;
 USBHIDConsumerControl Consumer;
@@ -41,6 +43,19 @@ struct Packet { uint32_t generation; bool duringExecution; bool mouse; bool key;
 QueueHandle_t packetQueue;
 uint32_t bootId, observedGeneration = 0, requestGeneration = 0;
 uint8_t gamepadMaskHeld = 0, gamepadUsages[4] = {};
+// A direction and multiple custom slots may share the same physical key.
+uint8_t padSlots[3] = {}, owners[83] = {};
+void setPadUsage(uint8_t usage, bool pressed) {
+  if (!usage || usage >= sizeof(owners)) return;
+  if (pressed) {
+    if (owners[usage]++ == 0) Keyboard.pressRaw(usage);
+  } else if (owners[usage] && --owners[usage] == 0) Keyboard.releaseRaw(usage);
+}
+void resetPadState() {
+  gamepadMaskHeld = 0;
+  memset(padSlots, 0, sizeof(padSlots));
+  memset(owners, 0, sizeof(owners));
+}
 bool gamepadShiftHeld = false, gamepadCtrlHeld = false;
 uint8_t capsSnapshot[16] = {};
 portMUX_TYPE capsMux = portMUX_INITIALIZER_UNLOCKED;
@@ -95,6 +110,22 @@ class MouseCallbacks : public BLECharacteristicCallbacks {
     if (packet.data[3] <= 10 && xQueueSend(packetQueue, &packet, 0) != pdTRUE) overflowed.store(true);
   }
 };
+class PadCallbacks : public BLECharacteristicCallbacks {
+  void onWrite(BLECharacteristic *characteristic) override {
+    if (!connected.load() || executing.load()) return;
+    const String value = characteristic->getValue();
+    if (value.length() != 2 || uint8_t(value[0]) >= 3) return;
+    const uint8_t usage = uint8_t(value[1]);
+    if (!(usage == 0 || (usage >= 4 && usage <= 40) || usage == 43 ||
+          (usage >= 58 && usage <= 69) || (usage >= 79 && usage <= 82))) return;
+    Packet packet{};
+    packet.generation = generation.load();
+    packet.key = true;
+    packet.length = 2;
+    memcpy(packet.data, value.c_str(), 2);
+    if (xQueueSend(packetQueue, &packet, 0) != pdTRUE) overflowed.store(true);
+  }
+};
 class KeyCallbacks : public BLECharacteristicCallbacks {
   void onWrite(BLECharacteristic *characteristic) override {
     if (!connected.load() || executing.load()) return;
@@ -122,12 +153,12 @@ void serviceTransport() {
   const uint32_t current = generation.load();
   if (current != observedGeneration) {
     observedGeneration = current; protocol.disconnected(); Keyboard.releaseAll(); Mouse.release(MOUSE_LEFT); Mouse.release(MOUSE_RIGHT); Consumer.release();
-    gamepadMaskHeld = 0; gamepadShiftHeld = gamepadCtrlHeld = false;
+    resetPadState(); gamepadShiftHeld = gamepadCtrlHeld = false;
   }
   if (overflowed.exchange(false)) {
     usbInterrupted.store(true); protocol.disconnected();
     xQueueReset(packetQueue); Keyboard.releaseAll(); Mouse.release(MOUSE_LEFT); Mouse.release(MOUSE_RIGHT); Consumer.release();
-    gamepadMaskHeld = 0; gamepadShiftHeld = gamepadCtrlHeld = false;
+    resetPadState(); gamepadShiftHeld = gamepadCtrlHeld = false;
   }
   Packet packet;
   // Bounded work prevents a flooding peer from starving cancellation checks.
@@ -135,6 +166,15 @@ void serviceTransport() {
     if (!connected.load() || packet.generation != generation.load()) continue;
     if (packet.key) {
       if (executing.load() || protocol.state != bvb::Idle || !tud_mounted() || tud_suspended()) continue;
+      if (packet.length == 2) {
+        auto &slot = padSlots[packet.data[0]];
+        if (slot != packet.data[1]) {
+          setPadUsage(slot, false);
+          slot = packet.data[1];
+          setPadUsage(slot, true);
+        }
+        continue;
+      }
       if (packet.data[0] == 0x10) {
         const uint8_t mask = packet.data[1], mapping = packet.data[2];
         const uint8_t usages[4] = { mapping ? 0x52 : 0x1a, mapping ? 0x50 : 0x04,
@@ -144,11 +184,11 @@ void serviceTransport() {
         for (uint8_t bit = 0; bit < 4; ++bit) {
           const uint8_t flag = 1u << bit;
           if (gamepadUsages[bit] != usages[bit]) keep &= ~flag;
-          if ((gamepadMaskHeld & flag) && !(keep & flag)) Keyboard.releaseRaw(gamepadUsages[bit]);
+          if ((gamepadMaskHeld & flag) && !(keep & flag)) setPadUsage(gamepadUsages[bit], false);
         }
         for (uint8_t bit = 0; bit < 4; ++bit) {
           gamepadUsages[bit] = usages[bit];
-          if ((mask & ~keep) & (1u << bit)) Keyboard.pressRaw(usages[bit]);
+          if ((mask & ~keep) & (1u << bit)) setPadUsage(usages[bit], true);
         }
         gamepadMaskHeld = mask;
         // Keep direction keys held until the next stick state (zero on release).
@@ -313,6 +353,8 @@ void setup() {
   mouse->setCallbacks(new MouseCallbacks());
   auto *key = service->createCharacteristic(KEY_UUID, BLECharacteristic::PROPERTY_WRITE);
   key->setCallbacks(new KeyCallbacks());
+  auto *pad = service->createCharacteristic(PAD_UUID, BLECharacteristic::PROPERTY_WRITE);
+  pad->setCallbacks(new PadCallbacks());
   service->start();
   BLEAdvertising *advertising = BLEDevice::getAdvertising();
   advertising->addServiceUUID(SERVICE_UUID); advertising->setScanResponse(true);
@@ -330,7 +372,7 @@ void loop() {
     KeyboardSink sink(requestGeneration, protocol.request.keyMs, protocol.request.layout == 1);
     const bool ok = bvb::runHid(protocol.request, sink);
     Keyboard.releaseAll();
-    gamepadMaskHeld = 0; gamepadShiftHeld = gamepadCtrlHeld = false;
+    resetPadState(); gamepadShiftHeld = gamepadCtrlHeld = false;
     protocol.complete(ok); publishCaps();
     executing.store(false);
   }

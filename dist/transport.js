@@ -1,6 +1,7 @@
 import { SERVICE, WRITE, STATUS, CAPS, CHUNK, MAX_BYTES, parseCaps, makeHeader, completionMs } from './core.js';
 
 const MOUSE = '7f510005-6f3b-4f37-9d9a-6c7f5f11b001';
+const PAD = '7f510007-6f3b-4f37-9d9a-6c7f5f11b001';
 const KEY = '7f510006-6f3b-4f37-9d9a-6c7f5f11b001';
 const errors = { 1: '処理中です', 2: '同じ操作IDは実行しません', 3: 'データ形式エラー',
   4: '容量を超えています', 5: 'データ順序エラー', 6: '入力形式エラー', 7: '受信が中断しました', 8: 'HID送出を中断しました' };
@@ -49,6 +50,12 @@ export class Bridge {
         const key = await bounded(service.getCharacteristic(KEY), 2500);
         if (key?.uuid?.toLowerCase() === KEY) this.key = key;
       } catch { /* Backspace requires the updated firmware. */ }
+      if (this.key && (this.features & 128)) {
+        try {
+          const pad = await bounded(service.getCharacteristic(PAD), 2500);
+          if (pad?.uuid?.toLowerCase() === PAD) this.pad = pad;
+        } catch { /* Earlier sketches still support the original controls. */ }
+      }
       if (!this.device.gatt.connected) throw new Error('Bluetooth接続が切れました');
       this.ready = true;
     } catch (error) {
@@ -66,7 +73,7 @@ export class Bridge {
     this.pending?.reject(new Error('切断されました。結果不明です'));
     if (this.status && this.listener) this.status.removeEventListener('characteristicvaluechanged', this.listener);
     if (this.device && this.disconnectListener) this.device.removeEventListener('gattserverdisconnected', this.disconnectListener);
-    this.writer = null; this.status = null; this.mouse = null; this.key = null; this.features = 0;
+    this.writer = null; this.status = null; this.mouse = null; this.key = null; this.pad = null; this.features = 0;
     this.onState();
   }
   disconnect() { this.device?.gatt.disconnect(); this.disconnected(); }

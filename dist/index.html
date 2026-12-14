@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=contain">
   <meta name="theme-color" content="#f7f9fc">
   <title>BVB</title>
   <script>
@@ -89,7 +89,12 @@
       <div class="gamepad-layout">
         <div class="joystick-wrap"><div id="gamepad-stick" class="joystick" aria-label="方向スティック" aria-disabled="true"><div class="joystick-lines"></div><div id="joystick-knob" class="joystick-knob"></div><span class="stick-label stick-up">前</span><span class="stick-label stick-left">左</span><span class="stick-label stick-right">右</span><span class="stick-label stick-down">後</span></div></div>
         <div id="gamepad-mouse" class="mouse-surface gamepad-mouse" aria-disabled="true">マウス操作エリア<br>指を滑らせて視点を移動</div>
-        <button id="gamepad-space" class="secondary gamepad-space" type="button" disabled>SPACE</button>
+        <div class="gamepad-actions">
+          <button id="gamepad-space" class="secondary gamepad-space" type="button" disabled>SPACE</button>
+          <button id="pad1" type="button" class="secondary" disabled>Q</button>
+          <button id="pad2" type="button" class="secondary" disabled>E</button>
+          <button id="pad3" type="button" class="secondary" disabled>R</button>
+        </div>
       </div>
     </section>
     <p id="message" role="status" aria-live="polite"></p>
@@ -106,6 +111,15 @@
         <p class="hint">初期設定は指を上へ動かすと画面が下へ、下へ動かすと画面が上へスクロールします。</p>
         <label class="stack">マウス移動速度 <span id="mouse-speed-value">1.35×</span><input id="mouse-speed" type="range" min="0.5" max="3" step="0.05" value="1.35"></label>
         <p class="hint">数値を上げると、同じ指の移動でカーソルが大きく動きます。</p>
+        <fieldset class="pad-bindings">
+          <legend>Game Pad の追加キー</legend>
+          <div>
+            <label class="stack">キー 1<select id="bind1"></select></label>
+            <label class="stack">キー 2<select id="bind2"></select></label>
+            <label class="stack">キー 3<select id="bind3"></select></label>
+          </div>
+          <p class="hint" id="pad-update" hidden>追加キーを使うにはESP32のスケッチを更新してください。</p>
+        </fieldset>
         <label class="field">送信先<select id="target"><option value="search">Chrome検索</option><option value="generic">汎用版（Windows）</option><option value="legacy">従来入力</option></select></label>
         <p class="hint">Chrome検索はGoogle検索URLを入力します。EnterがOFFのときは、日本語の生テキストではなくURLがアドレスバーに残ります。</p>
         <p class="hint">汎用版はPCで選択中のDiscordなどへ入力します。Windowsのレジストリ「HKEY_CURRENT_USER\Control Panel\Input Method」に文字列値「EnableHexNumpad」=「1」を設定し、PCを再起動してください。アプリによって動作差があります。絵文字などU+FFFFを超える文字は対象外です。</p>
