@@ -7,7 +7,7 @@
 .deck-tools button { font-size:13px; height:36px; padding:0 10px; white-space:nowrap; }
 #deck-title { font-size:14px; margin-right:auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #deck-save { background:var(--accent); color:var(--on-accent); }
-#panel-custom.editing :is(#deck-title,#deck-edit), #panel-custom:not(.editing) .deck-tools button:not(#deck-edit) { display:none; }
+#panel-custom.editing :is(#deck-title,#deck-edit,#deck-export), #panel-custom:not(.editing) .deck-tools button:not(#deck-edit):not(#deck-export) { display:none; }
 #deck-cancel { margin-left:auto; color:var(--muted); }
 #deck-board { position:relative; flex:1; min-height:0; overflow:hidden; border-radius:12px; background:var(--surface); touch-action:none; }
 .editing #deck-board { background-image:radial-gradient(var(--muted) .8px,transparent 1px); background-size:16px 16px; }
@@ -32,3 +32,13 @@
 .deck-part:not(.field-pad) { z-index:1; }
 #deck-board .deck-part.selected { z-index:2; }
 #part-dialog,#deck-dialog { max-height:calc(var(--app-height,100dvh) - 24px); }
+
+#uni-dialog { max-height:calc(var(--app-height,100dvh) - 24px); overflow-wrap:anywhere; }
+#uni-dialog :is(.primary,.secondary) { width:100%; margin-top:10px; }
+#uni-download { display:grid; place-items:center; text-decoration:none; }
+#uni-notice { font-size:14px; color:var(--danger); margin-bottom:0; }
+#uni-notice:empty { display:none; }
+#uni-map { position:relative; height:clamp(110px,30dvh,230px); background:var(--bg); border:1px solid var(--border); border-radius:10px; overflow:hidden; margin:14px 0; }
+#uni-map .deck-part { font-size:11px; border-radius:5px; overflow:hidden; }
+#uni-dialog details { font-size:13px; color:var(--muted); }
+#uni-parts { padding-left:20px; line-height:1.7; }

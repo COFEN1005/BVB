@@ -56,7 +56,7 @@ const bridge = new Bridge(() => {
   update(); observePhrase();
 }, text => message(text));
 function configured() { return !!settings.os && !!settings.layout; }
-function eligible() { return activeTab === 'keyboard' && bridge.ready && !bridge.busy && !bridge.connecting && configured() && !document.hidden && !$('settings').open; }
+function eligible() { return activeTab === 'keyboard' && bridge.ready && !bridge.busy && !bridge.connecting && configured() && !document.hidden && !$('settings').open && !$('uni-dialog').open; }
 function observePhrase() { gate.observe($('text').value, isPhrase($('text').value, settings), eligible(), composing); }
 function update() {
   const text = $('text').value;
@@ -538,6 +538,11 @@ window.addEventListener('blur', () => {
 });
 stick.addEventListener('contextmenu', event => event.preventDefault());
 $('gamepad-key-mode').addEventListener('change', () => { void setGamepadMask(desiredGamepadMask); });
+$('deck-add').addEventListener('click', () => {
+  clearTimeout(phraseTimer);
+  if (activeTab === 'gamepad') { releaseStick(); releaseShift(); releaseCtrl(); releaseSpace(); releasePadKeys(); }
+  if (activeTab === 'gamepad' || activeTab === 'mouse') updateMouse(true);
+});
 const editor = createEditor({ bridge, message, bindMouseSurface, resetMouse: () => updateMouse(true), selectTab, preferences: () => settings });
 document.querySelector('.mode-tabs').addEventListener('click', event => {
   const tab = event.target.closest('.mode-tab');

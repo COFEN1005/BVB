@@ -102,6 +102,7 @@
     <section id="panel-custom" class="tab-panel" role="tabpanel" hidden>
       <div class="deck-tools">
         <strong id="deck-title"></strong>
+        <button id="deck-export">共有</button>
         <button id="deck-edit">編集</button>
         <button id="deck-button">＋ボタン</button>
         <button id="deck-field">＋マウス</button>
@@ -113,6 +114,27 @@
     </section>
     <p id="message" role="status" aria-live="polite"></p>
   </main>
+  <dialog id="uni-dialog" aria-labelledby="uni-heading">
+    <div class="dialog-heading"><h2 id="uni-heading">タブを追加</h2><button type="button" id="uni-close" class="icon" aria-label="閉じる">×</button></div>
+    <div id="uni-start">
+      <button id="uni-new" class="primary">新しく作成</button>
+      <button id="uni-import" class="secondary">.uni をインポート</button>
+      <input type="file" id="uni-file" hidden>
+    </div>
+    <div id="uni-preview" hidden>
+      <strong id="uni-name"></strong>
+      <div id="uni-map" aria-hidden="true"></div>
+      <details><summary id="uni-summary"></summary><ul id="uni-parts"></ul></details>
+      <button class="primary" id="uni-confirm">新しいタブとして追加</button>
+    </div>
+    <div id="uni-out" hidden>
+      <strong id="uni-filename"></strong>
+      <p class="hint">このタブの配置とキー・マウス設定を保存します。</p>
+      <button id="uni-share" class="primary">ファイルを共有</button>
+      <a class="secondary" id="uni-download">.uni をダウンロード</a>
+    </div>
+    <p id="uni-notice" role="status"></p>
+  </dialog>
   <dialog id="part-dialog" aria-labelledby="part-title">
     <form id="part-form">
       <div class="dialog-heading"><h2 id="part-title">パーツ設定</h2><button type="button" class="icon" aria-label="閉じる">×</button></div>

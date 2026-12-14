@@ -1,3 +1,4 @@
+import { setupSharing } from './sharing.js';
 import { padKeys } from './core.js';
 
 const $ = id => document.getElementById(id);
@@ -98,7 +99,7 @@ export function createEditor({bridge, message, bindMouseSurface, resetMouse, sel
     tabs();
     selectTab(i < 0 ? $('tab-keyboard') : document.querySelector('[data-deck="' + i + '"]'));
   }
-  add.onclick = () => {
+  function newDeck() {
     if (bridge.busy) return;
     index = decks.length;
     const tab = document.createElement('button');
@@ -109,6 +110,16 @@ export function createEditor({bridge, message, bindMouseSurface, resetMouse, sel
     editing({name:tab.textContent,parts:[]});
     options();
   };
+  setupSharing({
+    add, newDeck, place, specials, release, getDecks: () => decks, current: () => decks[index],
+    busy: () => bridge.busy || !!draft,
+    append(deck) {
+      if (!persist([...decks,deck])) return false;
+      openSaved(decks.length - 1);
+      message('「' + deck.name + '」を追加しました');
+      return true;
+    }
+  });
   $('deck-edit').onclick = () => {
     release();
     editing(JSON.parse(JSON.stringify(decks[index])));
