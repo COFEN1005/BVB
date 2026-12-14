@@ -1,4 +1,4 @@
-import { SERVICE, WRITE, STATUS, CAPS, CHUNK, MAX_BYTES, parseCaps, makeHeader, completionMs } from './core.js';
+import { GOOGLE, padKeys, SERVICE, WRITE, STATUS, CAPS, CHUNK, MAX_BYTES, parseCaps, makeHeader, completionMs } from './core.js';
 
 const MOUSE = '7f510005-6f3b-4f37-9d9a-6c7f5f11b001';
 const PAD = '7f510007-6f3b-4f37-9d9a-6c7f5f11b001';
@@ -127,9 +127,36 @@ export class Bridge {
     else if (type === 2 && p.accepted) p.resolve();
     else if (type === 3) p.reject(new Error(errors[v.getUint8(6)] || 'ESP32エラー'));
   }
+  async focusBrowser(waitMs) {
+    // Use the existing held-key commands, then release both keys before typing.
+    const key = this.key, pad = this.pad;
+    const write = async (target, ...packet) => {
+      if (!this.ready || key !== this.key || pad !== this.pad) throw new Error('接続が切れました');
+      await bounded(target.writeValueWithResponse(Uint8Array.from(packet)), 2000);
+    };
+    await write(key, 11);
+    try {
+      await write(pad, 0, padKeys.get('L'));
+      await sleep(35);
+      await write(pad, 0, 0);
+    } finally {
+      await write(key, 12);
+    }
+    await sleep(waitMs);
+    if (!this.ready || key !== this.key || pad !== this.pad || document.hidden) throw new Error('ブラウザ検索を中断しました');
+  }
   async execute(kind, bytes, settings) {
     if (!this.ready || this.busy) throw new Error('未接続または処理中です');
     if (!['windows', 'mac'].includes(settings.os) || !['us', 'jis'].includes(settings.layout)) throw new Error('設定でPCを選択してください');
+    const browser = kind === 'browser';
+    if (browser) {
+      if (settings.os !== 'windows') throw new Error('開いているブラウザでの検索はWindows専用です');
+      if (!this.key || !this.pad) throw new Error('ブラウザ検索には追加キー対応のESP32スケッチが必要です');
+      const url = new TextDecoder().decode(bytes);
+      if (!url.startsWith(GOOGLE) || !/^(?:[A-Za-z0-9._-]|%[0-9A-F]{2})+$/.test(url.slice(GOOGLE.length))) throw new Error('検索語を確認してください');
+      // The legacy operation types ASCII literally, with no Alt or Chrome launch.
+      kind = 'legacy';
+    }
     if (kind === 'generic' && (settings.os !== 'windows' || !(this.features & 8))) throw new Error('汎用版にはWindowsと更新したESP32スケッチが必要です');
     if (kind === 'configureHex' && (settings.os !== 'windows' || !(this.features & 16))) throw new Error('設定変更にはWindowsと更新したESP32スケッチが必要です');
     if (kind === 'resetHex' && (settings.os !== 'windows' || !(this.features & 32))) throw new Error('設定を戻すにはWindowsと更新したESP32スケッチが必要です');
@@ -142,6 +169,7 @@ export class Bridge {
       if (caps.state || caps.boot !== this.boot) throw new Error('ESP32の状態が変わりました。再接続してください');
       const id = Math.max(caps.lastId, this.lastId) + 1;
       if (id > 0xffffffff) throw new Error('ESP32を再起動してください');
+      if (browser) await this.focusBrowser(settings.focusMs);
       this.lastId = id;
       let resolve, reject;
       const completion = new Promise((res, rej) => { resolve = res; reject = rej; });

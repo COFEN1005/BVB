@@ -38,10 +38,10 @@
           <button id="clear" class="icon" type="button" aria-label="入力をクリア"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 7V4h8v3M4 7h16M6 7l1 13h10l1-13M10 10v7M14 10v7"/></svg></button>
         </div>
       </section>
-      <label class="send-mode-row">送信方法<select id="send-mode" aria-label="送信方法"><option value="legacy">選択中のPCアプリへ（従来入力）</option><option value="generic">汎用版（Windows）</option><option value="search">Chromeで検索</option></select></label>
-      <p class="send-mode-hint">従来入力と汎用版は、PCで選択中のアプリへ送ります。Chrome検索を選んだ場合だけChromeを開きます。</p>
+      <label class="send-mode-row">送信方法<select id="send-mode" aria-label="送信方法"><option value="legacy">選択中のPCアプリへ（従来入力）</option><option value="generic">汎用版（Windows）</option><option value="browser">開いているブラウザで検索（Windows）</option><option value="search">Chromeで検索</option></select></label>
+      <p class="send-mode-hint">「検索」はPCで開いているChrome・Braveのアドレスバーを使います。</p>
       <div class="options"><label class="enter-option"><input id="enter" type="checkbox" checked role="switch"><span class="switch" aria-hidden="true"></span>送信後にEnter</label></div>
-      <div class="actions"><button id="chrome" class="secondary" type="button" disabled>Chrome</button><button id="send" class="primary" type="button" disabled>送信<span aria-hidden="true">↗</span></button></div>
+      <div class="actions"><button id="chrome" class="secondary" type="button" disabled>Chrome</button><button id="browser-search" class="secondary" type="button" disabled>検索</button><button id="send" class="primary" type="button" disabled>送信<span aria-hidden="true">↗</span></button></div>
       <p id="generic-hint" class="hint" hidden>汎用版を使うにはESP32スケッチの更新が必要です。</p>
       <div class="pc-key-buttons">
         <button id="pc-backspace" class="secondary pc-key-button" type="button" disabled>⌫ Backspace</button>
@@ -190,7 +190,8 @@
           <p class="hint" id="pad-update" hidden>追加キーを使うにはESP32のスケッチを更新してください。</p>
         </fieldset>
         <h3>テキスト送信</h3>
-        <label class="field">送信先<select id="target"><option value="search">Chrome検索</option><option value="generic">汎用版（Windows）</option><option value="legacy">従来入力</option></select></label>
+        <label class="field">送信先<select id="target"><option value="browser">開いているブラウザで検索（Windows）</option><option value="search">Chrome検索</option><option value="generic">汎用版（Windows）</option><option value="legacy">従来入力</option></select></label>
+        <p class="hint">「開いているブラウザで検索」はWindowsのChrome・Braveを前面にして使います。検索語をGoogle検索URLに変換し、現在のタブのアドレスバーへ送ります。EnterがOFFならURLの入力で止まります。</p>
         <p class="hint">Chrome検索はGoogle検索URLを入力します。EnterがOFFのときは、日本語の生テキストではなくURLがアドレスバーに残ります。</p>
         <p class="hint">汎用版はPCで選択中のDiscordなどへ入力します。Windowsのレジストリ「HKEY_CURRENT_USER\Control Panel\Input Method」に文字列値「EnableHexNumpad」=「1」を設定し、PCを再起動してください。アプリによって動作差があります。絵文字などU+FFFFを超える文字は対象外です。</p>
         <button id="hex-setup" class="secondary hex-setup" type="button" disabled>Windowsの汎用入力設定を有効にする</button>

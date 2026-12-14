@@ -107,6 +107,10 @@ function update() {
   $('send-mode').value = settings.target;
   $('send-mode').disabled = bridge.busy;
   $('chrome').disabled = blocked;
+  $('browser-search').disabled = blocked || !text.trim();
+  document.querySelector('.send-mode-hint').textContent = settings.target === 'browser'
+    ? 'Chrome・Braveを前面にしてください。「送信」で現在のタブにGoogle検索URLを入力します。'
+    : 'WindowsのChrome・Braveでは「検索」で日本語を検索できます。';
   const genericUnavailable = !emptyEnter && settings.target === 'generic' && bridge.ready && !(bridge.features & 8);
   $('send').disabled = blocked || genericUnavailable || !!error || (!emptyEnter && size === 0) || size > MAX_BYTES;
   $('generic-hint').hidden = !genericUnavailable;
@@ -158,9 +162,10 @@ async function execute(kind, textOverride, enterOverride) {
     const text = textOverride === undefined ? $('text').value : textOverride;
     const sendSettings = { ...settings, ...(enterOverride === undefined ? {} : { enter: enterOverride }) };
     const bytes = payloadFor(kind, text, settings.os);
+    if (kind === 'browser' && bytes.length > MAX_BYTES) throw new Error('検索語が長すぎます。短くしてください');
     message('ESP32へ送信中');
     await bridge.execute(kind, bytes, sendSettings);
-    message('HIDキー操作を送出。PCを確認してください');
+    message(kind === 'browser' ? (sendSettings.enter ? '検索URLとEnterを送信しました' : '検索URLを送信しました。PCでEnterを押してください') : 'HIDキー操作を送出。PCを確認してください');
   } catch (error) { message(error.message, true); }
   update();
 }
@@ -178,6 +183,9 @@ $('text').addEventListener('compositionstart', () => { composing = true; clearTi
 $('text').addEventListener('compositionend', () => { composing = false; update(); schedulePhrase(); });
 document.addEventListener('visibilitychange', () => { clearTimeout(phraseTimer); observePhrase(); });
 window.addEventListener('pagehide', () => { clearTimeout(phraseTimer); bridge.disconnect(); });
+$('browser-search').addEventListener('click', () => {
+  if ($('text').value.trim()) void execute('browser');
+});
 $('chrome').addEventListener('click', () => {
   if (isPhrase($('text').value, settings)) gate.attempted = true;
   void execute('open');

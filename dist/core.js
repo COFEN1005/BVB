@@ -22,7 +22,7 @@ export function settingsFrom(value) {
   const s = { ...defaults };
   if (!value || typeof value !== 'object') return s;
   for (const [key, values] of Object.entries({ os: ['windows', 'mac'], layout: ['us', 'jis'],
-    tapAction: ['left','right','off'], target: ['search', 'legacy', 'generic'], theme: ['light', 'dark'], accent: ['green','red','blue','pink'] })) {
+    tapAction: ['left','right','off'], target: ['search', 'browser', 'legacy', 'generic'], theme: ['light', 'dark'], accent: ['green','red','blue','pink'] })) {
     if (values.includes(value[key])) s[key] = value[key];
   }
   for (const key of ['enter', 'phraseEnabled', 'reverseScroll']) if (typeof value[key] === 'boolean') s[key] = value[key];
@@ -85,14 +85,14 @@ export function genericBytes(text, os) {
 export function payloadFor(kind, text, os) {
   if (kind === 'open' || kind === 'configureHex' || kind === 'resetHex') return new Uint8Array();
   if (!text.trim()) return new Uint8Array();
-  if (kind === 'search') return new TextEncoder().encode(searchURL(text));
+  if (kind === 'search' || kind === 'browser') return new TextEncoder().encode(searchURL(text));
   return kind === 'generic' ? genericBytes(text, os) : legacyBytes(text, os);
 }
 export function normalizePhrase(text) {
   return text.normalize('NFKC').replace(/\s+/gu, '').replace(/[。、，,.!！?？]+$/u, '').toLocaleLowerCase('ja');
 }
 export function isPhrase(text, settings) {
-  return settings.phraseEnabled && !!normalizePhrase(settings.phrase) && normalizePhrase(text) === normalizePhrase(settings.phrase);
+  return settings.target !== 'browser' && settings.phraseEnabled && !!normalizePhrase(settings.phrase) && normalizePhrase(text) === normalizePhrase(settings.phrase);
 }
 export function totalWireBytes(length) { return length + 25 + Math.ceil(length / CHUNK) * 7; }
 export function parseCaps(value) {
