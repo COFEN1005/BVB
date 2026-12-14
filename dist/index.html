@@ -11,6 +11,7 @@
     } catch { document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; }
   </script>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="editor.css">
 </head>
 <body>
   <main>
@@ -26,6 +27,7 @@
       <button class="mode-tab" id="tab-mouse" type="button" role="tab" aria-selected="false" aria-controls="panel-mouse" data-tab="mouse">Mouse</button>
       <button class="mode-tab" id="tab-music" type="button" role="tab" aria-selected="false" aria-controls="panel-music" data-tab="music">Music</button>
       <button class="mode-tab" id="tab-gamepad" type="button" role="tab" aria-selected="false" aria-controls="panel-gamepad" data-tab="gamepad">Game Pad</button>
+      <button type="button" id="deck-add" aria-label="カスタムタブを追加">＋</button>
     </nav>
     <section id="panel-keyboard" class="tab-panel keyboard-panel" role="tabpanel" aria-labelledby="tab-keyboard">
       <section class="composer" aria-label="入力">
@@ -97,8 +99,45 @@
         </div>
       </div>
     </section>
+    <section id="panel-custom" class="tab-panel" role="tabpanel" hidden>
+      <div class="deck-tools">
+        <strong id="deck-title"></strong>
+        <button id="deck-edit">編集</button>
+        <button id="deck-button">＋ボタン</button>
+        <button id="deck-field">＋マウス</button>
+        <button id="deck-options" aria-label="タブ名とパーツ一覧">•••</button>
+        <button id="deck-cancel">取消</button>
+        <button id="deck-save">保存</button>
+      </div>
+      <div id="deck-board"></div>
+    </section>
     <p id="message" role="status" aria-live="polite"></p>
   </main>
+  <dialog id="part-dialog" aria-labelledby="part-title">
+    <form id="part-form">
+      <div class="dialog-heading"><h2 id="part-title">パーツ設定</h2><button type="button" class="icon" aria-label="閉じる">×</button></div>
+      <label class="stack">表示名<input type="text" maxlength="24" id="part-name" placeholder="空欄なら自動表示"></label>
+      <label class="field" id="part-key-row">割り当て<select id="part-key"></select></label>
+      <fieldset id="part-mouse">
+        <label class="field">移動感度 <output id="part-speed-label"></output><input id="part-speed" type="range" min=".25" max="4" step=".05"></label>
+        <label class="field">タップで左クリック<input id="part-tap" type="checkbox"></label>
+        <label class="field">2本指スクロールを反転<input id="part-reverse" type="checkbox"></label>
+      </fieldset>
+      <div class="part-size">
+        <label class="stack">幅（%）<input type="number" id="part-width" min="1" max="100" step="any" required></label>
+        <label class="stack">高さ（%）<input type="number" id="part-height" min="1" max="100" step="any" required></label>
+      </div>
+      <div class="confirm-actions"><button type="button" class="secondary" id="part-delete">削除</button><button class="primary">適用</button></div>
+    </form>
+  </dialog>
+  <dialog id="deck-dialog" aria-labelledby="deck-heading">
+    <form id="deck-form">
+      <div class="dialog-heading"><h2 id="deck-heading">タブ設定</h2><button type="button" class="icon" aria-label="閉じる">×</button></div>
+      <label class="stack">タブ名<input type="text" id="deck-name" maxlength="18" required></label>
+      <div class="confirm-actions"><button type="button" class="secondary" id="deck-delete">タブを削除</button><button class="primary">適用</button></div>
+    </form>
+    <div id="part-list"></div>
+  </dialog>
   <dialog id="settings" aria-labelledby="settings-title">
     <div class="dialog-heading"><h2 id="settings-title">設定</h2><button id="settings-close" class="icon" type="button" aria-label="設定を閉じる">×</button></div>
     <form id="settings-form">

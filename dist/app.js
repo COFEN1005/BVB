@@ -1,3 +1,4 @@
+import { createEditor } from './editor.js';
 import { padKeys, defaults, settingsFrom, timingBounds, payloadFor, MAX_BYTES, isPhrase, normalizePhrase, PhraseGate, wheelDelta } from './core.js';
 import { Bridge } from './transport.js';
 const $ = id => document.getElementById(id);
@@ -51,11 +52,11 @@ document.addEventListener('dragstart', event => event.preventDefault(), true);
 const gate = new PhraseGate();
 const bridge = new Bridge(() => {
   clearTimeout(phraseTimer);
-  if (!bridge.ready) { releasePadKeys(); gamepadMask = desiredGamepadMask = 0; gamepadMapping = desiredGamepadMapping = 0; stickPointer = undefined; }
+  if (!bridge.ready) { if (activeTab === 'custom') editor.release(); releasePadKeys(); gamepadMask = desiredGamepadMask = 0; gamepadMapping = desiredGamepadMapping = 0; stickPointer = undefined; }
   update(); observePhrase();
 }, text => message(text));
 function configured() { return !!settings.os && !!settings.layout; }
-function eligible() { return bridge.ready && !bridge.busy && !bridge.connecting && configured() && !document.hidden && !$('settings').open; }
+function eligible() { return activeTab === 'keyboard' && bridge.ready && !bridge.busy && !bridge.connecting && configured() && !document.hidden && !$('settings').open; }
 function observePhrase() { gate.observe($('text').value, isPhrase($('text').value, settings), eligible(), composing); }
 function update() {
   const text = $('text').value;
@@ -270,6 +271,7 @@ $('connect').addEventListener('click', async () => {
 const fields = { pad1: 'bind1', pad2: 'bind2', pad3: 'bind3', os: 'os', layout: 'layout', theme: 'theme', target: 'target', phrase: 'phrase',
   mouseSpeed: 'mouse-speed', shortcutMs: 'shortcut-ms', launchMs: 'launch-ms', focusMs: 'focus-ms', keyMs: 'key-ms' };
 $('settings-open').addEventListener('click', () => {
+  if (activeTab === 'custom') editor.release();
   if (activeTab === 'gamepad') { releaseStick(); releaseShift(); releaseCtrl(); releaseSpace(); releasePadKeys(); updateMouse(true); }
   clearTimeout(phraseTimer);
   for (const [key, id] of Object.entries(fields)) $(id).value = key === 'theme' ? document.documentElement.dataset.theme : settings[key];
@@ -323,7 +325,7 @@ $('settings-form').addEventListener('submit', event => {
 let moveX = 0, moveY = 0, wheel = 0, mouseFrame = 0, sendingMouse = false, leftHeld = false, rightHeld = false;
 const mouseActions = [];
 function canUseMouse() {
-  return ['mouse','gamepad'].includes(activeTab) && bridge.ready && !!bridge.mouse && !bridge.busy && !document.hidden;
+  return (['mouse','gamepad'].includes(activeTab) || (activeTab === 'custom' && !editor.editing())) && bridge.ready && !!bridge.mouse && !bridge.busy && !document.hidden;
 }
 function updateMouse(forceRelease = false) {
   const enabled = canUseMouse();
@@ -390,7 +392,7 @@ async function flushMouse() {
     else scheduleMouse();
   }
 }
-function bindMouseSurface(surface, scrolling) {
+function bindMouseSurface(surface, scrolling, field = null) {
   const pointers = new Map();
   let tapPointer, startX, startY, startTime, tapEligible = false;
   surface.addEventListener('pointerdown', event => {
@@ -418,17 +420,17 @@ function bindMouseSurface(surface, scrolling) {
     if (!canUseMouse()) return;
     if (scrolling || pointers.size === 2) {
       const scrollDy = scrolling ? dy : dy / 2;
-      wheel = Math.max(-16, Math.min(16, wheel + wheelDelta(scrollDy, settings.reverseScroll)));
+      wheel = Math.max(-16, Math.min(16, wheel + wheelDelta(scrollDy, (field || settings).reverseScroll)));
     }
     else {
-      moveX = Math.max(-254, Math.min(254, moveX + dx * settings.mouseSpeed));
-      moveY = Math.max(-254, Math.min(254, moveY + dy * settings.mouseSpeed));
+      moveX = Math.max(-254, Math.min(254, moveX + dx * (field || settings).mouseSpeed));
+      moveY = Math.max(-254, Math.min(254, moveY + dy * (field || settings).mouseSpeed));
     }
     scheduleMouse();
   });
   surface.addEventListener('pointerup', event => {
     if (!pointers.delete(event.pointerId)) return;
-    if (!scrolling && event.pointerId === tapPointer && tapEligible && !leftHeld && performance.now() - startTime < 500) mouseAction(1);
+    if (field?.tap !== false && !(field && editor.dragging()) && !scrolling && event.pointerId === tapPointer && tapEligible && !leftHeld && performance.now() - startTime < 500) mouseAction(1);
     if (!pointers.size) tapEligible = false;
   });
   for (const name of ['pointercancel', 'lostpointercapture']) {
@@ -536,20 +538,30 @@ window.addEventListener('blur', () => {
 });
 stick.addEventListener('contextmenu', event => event.preventDefault());
 $('gamepad-key-mode').addEventListener('change', () => { void setGamepadMask(desiredGamepadMask); });
-for (const tab of document.querySelectorAll('.mode-tab')) tab.addEventListener('click', () => {
+const editor = createEditor({ bridge, message, bindMouseSurface, resetMouse: () => updateMouse(true), selectTab, preferences: () => settings });
+document.querySelector('.mode-tabs').addEventListener('click', event => {
+  const tab = event.target.closest('.mode-tab');
+  if (tab && !tab.disabled) selectTab(tab);
+});
+function selectTab(tab) {
+  clearTimeout(phraseTimer);
+  if (activeTab === 'custom') editor.release();
   const next = tab.dataset.tab;
   if (activeTab !== next) updateMouse(true);
   if (activeTab === 'gamepad' && next !== 'gamepad') releaseStick();
   if (activeTab === 'gamepad' && next !== 'gamepad') { releaseShift(); releaseCtrl(); releaseSpace(); releasePadKeys(); }
   activeTab = next;
+  if (next === 'custom') editor.show(Number(tab.dataset.deck));
+  tab.scrollIntoView({block:'nearest',inline:'center'});
   for (const item of document.querySelectorAll('.mode-tab')) {
     const selected = item === tab;
     item.classList.toggle('active', selected); item.setAttribute('aria-selected', String(selected));
   }
   for (const panel of document.querySelectorAll('.tab-panel')) panel.hidden = panel.id !== `panel-${next}`;
   updateMouse(); update();
-});
+}
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden && activeTab === 'custom') editor.release();
   updateMouse();
   if (document.hidden) releaseStick();
   if (document.hidden) { releaseShift(); releaseCtrl(); releaseSpace(); releasePadKeys(); }

@@ -1,0 +1,34 @@
+.mode-tabs { display:flex; overflow-x:auto; scrollbar-width:none; }
+.mode-tabs::-webkit-scrollbar { display:none; }
+.mode-tab { flex:1 0 auto; white-space:nowrap; max-width:45%; text-overflow:ellipsis; overflow:hidden; }
+#deck-add,.deck-tools button { border:0; border-radius:10px; background:var(--soft); color:var(--accent); font-weight:700; }
+#deck-add { position:sticky; right:0; flex:0 0 36px; font-size:20px; box-shadow:-4px 0 var(--surface); }
+.deck-tools { display:flex; align-items:center; gap:5px; margin-bottom:7px; }
+.deck-tools button { font-size:13px; height:36px; padding:0 10px; white-space:nowrap; }
+#deck-title { font-size:14px; margin-right:auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#deck-save { background:var(--accent); color:var(--on-accent); }
+#panel-custom.editing :is(#deck-title,#deck-edit), #panel-custom:not(.editing) .deck-tools button:not(#deck-edit) { display:none; }
+#deck-cancel { margin-left:auto; color:var(--muted); }
+#deck-board { position:relative; flex:1; min-height:0; overflow:hidden; border-radius:12px; background:var(--surface); touch-action:none; }
+.editing #deck-board { background-image:radial-gradient(var(--muted) .8px,transparent 1px); background-size:16px 16px; }
+#deck-board:empty::before { content:"上のボタンからパーツを追加"; position:absolute; inset:0; display:grid; place-items:center; color:var(--muted); font-size:14px; }
+.deck-part { position:absolute; display:grid; place-items:center; touch-action:none; padding:0; -webkit-touch-callout:none; border-radius:14px; font-size:15px; font-weight:700; }
+.deck-part span { max-width:100%; max-height:100%; overflow:hidden; overflow-wrap:anywhere; pointer-events:none; }
+.deck-part.field-pad { background:var(--soft); color:var(--muted); border:1px dashed var(--muted); }
+.deck-part.holding { background:var(--accent); color:var(--on-accent); }
+.editing .deck-part { cursor:move; }
+.deck-part.selected { z-index:1; border:2px solid var(--accent); }
+.deck-grip { position:absolute; right:-2px; bottom:-2px; width:30px; height:30px; border-radius:12px 0 12px 0; background:var(--accent); color:var(--on-accent); display:grid; place-items:center; cursor:nwse-resize; touch-action:none; }
+.part-size { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:16px; }
+.part-size label { min-width:0; }
+#part-dialog :is(input,select),#deck-name { font-size:16px; }
+#part-delete,#deck-delete { color:var(--danger); }
+#part-list { display:grid; gap:6px; margin-top:16px; }
+#part-list button { text-align:left; overflow-wrap:anywhere; height:auto; min-height:40px; }
+@media (max-width:380px) { .deck-tools button { padding:0 6px; font-size:12px; } .mode-tab { font-size:11px; } }
+
+.mode-tabs { scroll-padding-inline-end:42px; }
+.deck-part.field-pad { z-index:0; }
+.deck-part:not(.field-pad) { z-index:1; }
+#deck-board .deck-part.selected { z-index:2; }
+#part-dialog,#deck-dialog { max-height:calc(var(--app-height,100dvh) - 24px); }
