@@ -40,8 +40,8 @@ function uniqueName(name,decks) {
 
 export function setupSharing({add,newDeck,place,specials,release,getDecks,current,busy,append}) {
   const dialog = $('uni-dialog'), notice = $('uni-notice'), input = $('uni-file');
-  const download = $('uni-download'), share = $('uni-share'), confirm = $('uni-confirm');
-  let pending, file, url, readId = 0;
+  const download = $('uni-download'), confirm = $('uni-confirm');
+  let pending, url, readId = 0;
   function show(section,heading) {
     for (const id of ['uni-start','uni-preview','uni-out']) $(id).hidden = id !== section;
     $('uni-heading').textContent = heading;
@@ -51,7 +51,7 @@ export function setupSharing({add,newDeck,place,specials,release,getDecks,curren
   }
   function cleanup() {
     readId++;
-    pending = file = null;
+    pending = null;
     input.value = '';
     $('uni-import').disabled = false;
     if (url) {
@@ -120,23 +120,15 @@ export function setupSharing({add,newDeck,place,specials,release,getDecks,curren
       data.tab = layout(data,specials);
       const base = data.tab.name.replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').replace(/[. ]+$/,'') || 'UniDeck';
       const name = (/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(base)?'_':'') + base + '.uni';
-      file = new File([JSON.stringify(data)],name,{type:'application/octet-stream'});
+      const file = new File([JSON.stringify(data)],name,{type:'application/octet-stream'});
       if (file.size > limit) throw new Error('タブが1 MBを超えています。');
       url = URL.createObjectURL(file);
       download.href = url; download.download = name;
       $('uni-filename').textContent = name;
-      share.hidden = true;
-      try { share.hidden = !(navigator.share && navigator.canShare?.({files:[file]})); } catch {}
       show('uni-out','エクスポート');
     } catch (error) {
       show(null,'エクスポートできません');
       notice.textContent = error.message;
-    }
-  };
-  share.onclick = async () => {
-    try { await navigator.share({files:[file]}); }
-    catch (error) {
-      if (error.name !== 'AbortError') notice.textContent = 'ダウンロード後にファイルアプリから共有してください。';
     }
   };
 }
