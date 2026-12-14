@@ -8,6 +8,7 @@
   <script>
     try { const s = JSON.parse(localStorage.getItem('bvb.settings.v3') || localStorage.getItem('bvb.settings.v2') || '{}');
       document.documentElement.dataset.theme = ['light','dark'].includes(s.theme) ? s.theme : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      if (['green','red','blue','pink'].includes(s.accent)) document.documentElement.dataset.accent = s.accent;
     } catch { document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; }
   </script>
   <link rel="stylesheet" href="styles.css">
@@ -161,13 +162,18 @@
     <div id="part-list"></div>
   </dialog>
   <dialog id="settings" aria-labelledby="settings-title">
-    <div class="dialog-heading"><h2 id="settings-title">設定</h2><button id="settings-close" class="icon" type="button" aria-label="設定を閉じる">×</button></div>
+    <div class="dialog-heading"><h2 id="settings-title">設定</h2><span id="save-status" role="status">自動保存</span><button id="settings-close" class="icon" type="button" aria-label="設定を閉じる">×</button></div>
     <form id="settings-form">
       <fieldset id="settings-fields">
+        <section class="palette" aria-labelledby="palette-title">
+          <div class="palette-heading"><h3 id="palette-title">テーマ</h3><button type="button" id="theme-auto">端末に合わせる</button></div>
+          <div id="theme-grid"></div>
+        </section>
+        <h3>PC接続</h3>
         <label class="field">対象PC<select id="os"><option value="">選択してください</option><option value="windows">Windows</option><option value="mac">Mac</option></select></label>
         <label class="field">PCの配列<select id="layout"><option value="">選択してください</option><option value="jis">日本語 JIS</option><option value="us">英語 US</option></select></label>
         <p class="hint">PCは英数入力にしてください。スマホのOSからは判定しません。</p>
-        <label class="field">テーマ<select id="theme"><option value="light">ライト</option><option value="dark">ダーク</option></select></label>
+        <h3>マウスとゲームパッド</h3>
         <label class="field">タップ時の動作<select id="tap-action"><option value="left">左クリック</option><option value="right">右クリック</option><option value="off">無効</option></select></label>
         <p class="hint">Mouse と Game Pad に共通です。カスタムタブではマウスフィールドごとに変更できます。</p>
         <label class="field">スクロール方向を逆にする<input id="reverse-scroll" type="checkbox"></label>
@@ -183,6 +189,7 @@
           </div>
           <p class="hint" id="pad-update" hidden>追加キーを使うにはESP32のスケッチを更新してください。</p>
         </fieldset>
+        <h3>テキスト送信</h3>
         <label class="field">送信先<select id="target"><option value="search">Chrome検索</option><option value="generic">汎用版（Windows）</option><option value="legacy">従来入力</option></select></label>
         <p class="hint">Chrome検索はGoogle検索URLを入力します。EnterがOFFのときは、日本語の生テキストではなくURLがアドレスバーに残ります。</p>
         <p class="hint">汎用版はPCで選択中のDiscordなどへ入力します。Windowsのレジストリ「HKEY_CURRENT_USER\Control Panel\Input Method」に文字列値「EnableHexNumpad」=「1」を設定し、PCを再起動してください。アプリによって動作差があります。絵文字などU+FFFFを超える文字は対象外です。</p>
@@ -201,7 +208,7 @@
         <label class="field">キー間隔 <span class="number"><input id="key-ms" type="number" min="8" max="100" step="1" required>ms</span></label>
         <p class="hint">HIDではChromeの起動・検索成功を検知できません。遅いPCは待機時間を増やしてください。本文・URL本体は最大4096 B。通信メタデータは別枠です。</p>
       </fieldset>
-      <button class="primary save" type="submit">保存</button>
+      <button class="primary save" type="submit">閉じる</button>
       <p id="settings-message" class="hint" role="status"></p>
     </form>
   </dialog>

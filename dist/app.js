@@ -22,9 +22,36 @@ try {
 const systemTheme = matchMedia('(prefers-color-scheme: dark)');
 function applyTheme() {
   const theme = settings.theme || (systemTheme.matches ? 'dark' : 'light');
-  document.documentElement.dataset.theme = theme;
-  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#111918' : '#f7f9fc';
+  const root = document.documentElement;
+  const accent = settings.accent || (theme === 'dark' ? 'green' : 'blue');
+  root.dataset.theme = theme;
+  root.dataset.accent = accent;
+  document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue('--bg').trim();
+  $('theme-auto').setAttribute('aria-pressed', String(!settings.theme));
+  for (const tile of $('theme-grid').children) {
+    tile.setAttribute('aria-pressed', String(tile.dataset.theme === theme && tile.dataset.accent === accent));
+  }
 }
+for (const mode of ['light','dark']) {
+  for (const [accent,label] of Object.entries({green:'グリーン',red:'レッド',blue:'ブルー',pink:'ピンク'})) {
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = 'theme-choice';
+    tile.dataset.theme = mode;
+    tile.dataset.accent = accent;
+    tile.textContent = label;
+    tile.setAttribute('aria-label', (mode === 'dark' ? '黒' : '白') + '・' + label);
+    tile.onclick = () => chooseTheme(mode,accent);
+    $('theme-grid').append(tile);
+  }
+}
+function chooseTheme(theme,accent) {
+  settings.theme = theme;
+  settings.accent = accent;
+  applyTheme();
+  save();
+}
+$('theme-auto').onclick = () => chooseTheme('',settings.accent);
 applyTheme(); systemTheme.addEventListener('change', () => { if (!settings.theme) applyTheme(); });
 function updateViewportSize() {
   const viewport = window.visualViewport;
@@ -42,8 +69,18 @@ function pointerPosition(event) {
   return { x: event.clientX, y: event.clientY };
 }
 function save() {
-  try { localStorage.setItem(storageKey, JSON.stringify(settings)); return true; }
-  catch { message('設定を保存できません。この画面でのみ有効です', true); return false; }
+  const status = $('save-status');
+  try {
+    localStorage.setItem(storageKey,JSON.stringify(settings));
+    status.classList.remove('error');
+    status.textContent = '保存済み';
+    return true;
+  } catch {
+    status.classList.add('error');
+    status.textContent = '保存できません';
+    message('設定を保存できません。この画面でのみ有効です', true);
+    return false;
+  }
 }
 function message(text, error = false) { $('message').textContent = text; $('message').classList.toggle('error', error); }
 document.addEventListener('copy', event => event.preventDefault(), true);
@@ -268,18 +305,19 @@ $('connect').addEventListener('click', async () => {
   try { await bridge.connect(); message(configured() ? '接続しました' : '設定で対象PCと配列を選択してください'); }
   catch (e) { message(e.message || '接続できませんでした', true); }
 });
-const fields = { pad1: 'bind1', pad2: 'bind2', pad3: 'bind3', os: 'os', layout: 'layout', theme: 'theme', target: 'target', phrase: 'phrase',
+const fields = { pad1: 'bind1', pad2: 'bind2', pad3: 'bind3', os: 'os', layout: 'layout', target: 'target', phrase: 'phrase',
   tapAction: 'tap-action', mouseSpeed: 'mouse-speed', shortcutMs: 'shortcut-ms', launchMs: 'launch-ms', focusMs: 'focus-ms', keyMs: 'key-ms' };
 $('settings-open').addEventListener('click', () => {
   if (activeTab === 'custom') editor.release();
   if (activeTab === 'gamepad') { releaseStick(); releaseShift(); releaseCtrl(); releaseSpace(); releasePadKeys(); updateMouse(true); }
   clearTimeout(phraseTimer);
-  for (const [key, id] of Object.entries(fields)) $(id).value = key === 'theme' ? document.documentElement.dataset.theme : settings[key];
+  for (const [key, id] of Object.entries(fields)) $(id).value = settings[key];
   $('mouse-speed-value').textContent = `${Number(settings.mouseSpeed).toFixed(2).replace(/0$/, '').replace(/\.0$/, '')}×`;
   $('phrase-enabled').checked = settings.phraseEnabled;
   $('reverse-scroll').checked = settings.reverseScroll;
   $('settings-message').textContent = '';
-  $('settings').showModal(); updateHexSetup(); observePhrase();
+  if (!$('save-status').classList.contains('error')) $('save-status').textContent = '自動保存';
+  $('settings').showModal(); $('settings').scrollTop = 0; updateHexSetup(); observePhrase();
 });
 $('mouse-speed').addEventListener('input', () => { $('mouse-speed-value').textContent = `${Number($('mouse-speed').value).toFixed(2).replace(/0$/, '').replace(/\.0$/, '')}×`; });
 $('settings-close').addEventListener('click', () => $('settings').close());
@@ -313,13 +351,46 @@ $('hex-approve').addEventListener('click', async () => {
   } catch (error) { $('settings-message').textContent = error.message || '設定コマンドを送信できませんでした'; }
   update();
 });
+const autoFields = { ...fields, phraseEnabled:'phrase-enabled', reverseScroll:'reverse-scroll' };
+for (const [key,id] of Object.entries(autoFields)) {
+  const control = $(id);
+  function commit(event) {
+    if (bridge.busy || event.isComposing) return;
+    const value = control.type === 'checkbox' ? control.checked :
+      key in timingBounds || key === 'mouseSpeed' ? Number(control.value) : control.value;
+    // Leave the last valid setting intact during partial numeric or IME input.
+    if (!control.validity.valid || (key === 'phrase' && !normalizePhrase(value))) {
+      control.setAttribute('aria-invalid','true');
+      $('save-status').textContent = '入力を確認してください';
+      return;
+    }
+    control.removeAttribute('aria-invalid');
+    if (settings[key] !== value) {
+      settings = settingsFrom({ ...settings, [key]:value });
+      save();
+      update();
+    }
+    if ($('settings-fields').querySelector('[aria-invalid="true"]')) $('save-status').textContent = '入力を確認してください';
+    else if (!$('save-status').classList.contains('error')) $('save-status').textContent = '保存済み';
+  }
+  control.addEventListener('input',commit);
+  control.addEventListener('change',commit);
+  control.addEventListener('compositionend',commit);
+  control.addEventListener('blur', () => {
+    if (control.hasAttribute('aria-invalid')) {
+      control.value = settings[key];
+      control.removeAttribute('aria-invalid');
+      if (!$('save-status').classList.contains('error')) $('save-status').textContent = '前の値を維持しました';
+    }
+  });
+}
 $('settings-form').addEventListener('submit', event => {
   event.preventDefault();
-  if (bridge.busy) return;
-  const next = { ...settings, phraseEnabled: $('phrase-enabled').checked, reverseScroll: $('reverse-scroll').checked };
-  for (const [key, id] of Object.entries(fields)) next[key] = key in timingBounds || key === 'mouseSpeed' ? Number($(id).value) : $(id).value;
-  if (!normalizePhrase(next.phrase)) { $('settings-message').textContent = '合言葉を入力してください'; return; }
-  settings = settingsFrom(next); save(); applyTheme(); $('settings').close(); update(); observePhrase();
+  $('settings').close();
+});
+$('settings').addEventListener('close', () => {
+  for (const el of $('settings-fields').querySelectorAll('[aria-invalid]')) el.removeAttribute('aria-invalid');
+  observePhrase();
 });
 
 let moveX = 0, moveY = 0, wheel = 0, mouseFrame = 0, sendingMouse = false, leftHeld = false, rightHeld = false;
