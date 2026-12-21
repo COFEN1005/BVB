@@ -29,7 +29,7 @@ function layout(data, specials) {
 }
 
 function uniqueName(name,decks) {
-  const taken = new Set(['Keyboard','Mouse','Music','Game Pad',...decks.map(d=>d.name)]);
+  const taken = new Set(['Keyboard','Mouse','Music','Game Pad','Num Pad','PowerPoint',...decks.map(d=>d.name)]);
   let candidate = name;
   for (let n=2; taken.has(candidate); n++) {
     const suffix = ' (' + n + ')';

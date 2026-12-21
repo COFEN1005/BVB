@@ -1,3 +1,4 @@
+import { createRemote } from './remote.js';
 import { createEditor } from './editor.js';
 import { padKeys, defaults, settingsFrom, timingBounds, payloadFor, MAX_BYTES, isPhrase, normalizePhrase, PhraseGate, wheelDelta } from './core.js';
 import { Bridge } from './transport.js';
@@ -92,6 +93,7 @@ const bridge = new Bridge(() => {
   if (!bridge.ready) { if (activeTab === 'custom') editor.release(); releasePadKeys(); gamepadMask = desiredGamepadMask = 0; gamepadMapping = desiredGamepadMapping = 0; stickPointer = undefined; }
   update(); observePhrase();
 }, text => message(text));
+const remote = createRemote(bridge, () => settings, message);
 function configured() { return !!settings.os && !!settings.layout; }
 function eligible() { return activeTab === 'keyboard' && bridge.ready && !bridge.busy && !bridge.connecting && configured() && !document.hidden && !$('settings').open && !$('uni-dialog').open; }
 function observePhrase() { gate.observe($('text').value, isPhrase($('text').value, settings), eligible(), composing); }
@@ -126,6 +128,7 @@ function update() {
   $('pc-enter').disabled = !bridge.ready || !bridge.key || !(bridge.features & 64) || bridge.busy || document.hidden;
   $('pc-enter').title = bridge.ready && !(bridge.features & 64) ? '改行信号には更新したESP32スケッチが必要です' : '';
   const extended = bridge.ready && !!(bridge.features & 128) && !!bridge.key && !bridge.busy && !document.hidden;
+  remote.update(extended);
   $('pc-escape').disabled = !extended;
   $('pc-escape').title = bridge.ready && !(bridge.features & 128) ? 'ESCには最新版ESP32スケッチが必要です' : '';
   $('music-hint').textContent = !bridge.ready ? 'ESP32に接続してください'
@@ -316,6 +319,7 @@ $('connect').addEventListener('click', async () => {
 const fields = { pad1: 'bind1', pad2: 'bind2', pad3: 'bind3', os: 'os', layout: 'layout', target: 'target', phrase: 'phrase',
   tapAction: 'tap-action', mouseSpeed: 'mouse-speed', shortcutMs: 'shortcut-ms', launchMs: 'launch-ms', focusMs: 'focus-ms', keyMs: 'key-ms' };
 $('settings-open').addEventListener('click', () => {
+  remote.reset();
   if (activeTab === 'custom') editor.release();
   if (activeTab === 'gamepad') { releaseStick(); releaseShift(); releaseCtrl(); releaseSpace(); releasePadKeys(); updateMouse(true); }
   clearTimeout(phraseTimer);
@@ -635,7 +639,7 @@ function selectTab(tab) {
   clearTimeout(phraseTimer);
   if (activeTab === 'custom') editor.release();
   const next = tab.dataset.tab;
-  if (activeTab !== next) updateMouse(true);
+  if (activeTab !== next) { remote.reset(); updateMouse(true); }
   if (activeTab === 'gamepad' && next !== 'gamepad') releaseStick();
   if (activeTab === 'gamepad' && next !== 'gamepad') { releaseShift(); releaseCtrl(); releaseSpace(); releasePadKeys(); }
   activeTab = next;

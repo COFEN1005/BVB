@@ -28,6 +28,8 @@
       <button class="mode-tab" id="tab-mouse" type="button" role="tab" aria-selected="false" aria-controls="panel-mouse" data-tab="mouse">Mouse</button>
       <button class="mode-tab" id="tab-music" type="button" role="tab" aria-selected="false" aria-controls="panel-music" data-tab="music">Music</button>
       <button class="mode-tab" id="tab-gamepad" type="button" role="tab" aria-selected="false" aria-controls="panel-gamepad" data-tab="gamepad">Game Pad</button>
+      <button class="mode-tab" id="tab-numpad" type="button" role="tab" aria-selected="false" aria-controls="panel-numpad" data-tab="numpad">Num Pad</button>
+      <button class="mode-tab" id="tab-pp" type="button" role="tab" aria-selected="false" aria-controls="panel-pp" data-tab="pp">PowerPoint</button>
       <button type="button" id="deck-add" aria-label="カスタムタブを追加">＋</button>
     </nav>
     <section id="panel-keyboard" class="tab-panel keyboard-panel" role="tabpanel" aria-labelledby="tab-keyboard">
@@ -71,8 +73,30 @@
         <button id="music-previous" class="secondary" type="button" disabled>⏮<span>前の曲</span></button>
         <button id="music-toggle" class="primary" type="button" disabled>▶<span>再生 / 停止</span></button>
         <button id="music-next" class="secondary" type="button" disabled>⏭<span>次の曲</span></button>
-        <button id="music-volume-down" class="secondary" type="button" disabled>－<span>音量を下げる</span></button>
-        <button id="music-volume-up" class="secondary" type="button" disabled>＋<span>音量を上げる</span></button>
+      </div>
+      <div class="volume-box">
+        <label for="volume-slide">音量調整 <output id="volume-change">左右にスライド</output></label>
+        <div class="volume-row">
+        <button id="music-volume-down" aria-label="音量を下げる" class="secondary" type="button" disabled>－</button>
+        <input id="volume-slide" type="range" min="-12" max="12" step="1" value="0" disabled>
+        <button id="music-volume-up" aria-label="音量を上げる" class="secondary" type="button" disabled>＋</button>
+        </div>
+      </div>
+    </section>
+    <section id="panel-numpad" class="tab-panel" role="tabpanel" aria-labelledby="tab-numpad" hidden>
+      <p class="hint" id="num-hint"></p>
+      <div id="num-grid" class="remote-grid"></div>
+    </section>
+    <section id="panel-pp" class="tab-panel" role="tabpanel" aria-labelledby="tab-pp" hidden>
+      <p class="hint" id="pp-hint"></p>
+      <div class="remote-grid pp-grid">
+        <button class="secondary" data-slide="F5">最初から</button>
+        <button class="secondary" data-slide="current">現在のスライドから</button>
+        <button class="secondary pp-step" data-slide="←"><span>←</span>前へ</button>
+        <button class="primary pp-step" data-slide="→"><span>→</span>次へ</button>
+        <button class="secondary" data-slide="B">黒画面 / 戻す</button>
+        <button class="secondary" data-slide="W">白画面 / 戻す</button>
+        <button class="secondary pp-end" data-slide="ESC">スライドショーを終了</button>
       </div>
     </section>
     <section id="panel-gamepad" class="tab-panel gamepad-panel" role="tabpanel" aria-labelledby="tab-gamepad" hidden>
