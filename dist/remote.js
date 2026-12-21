@@ -31,21 +31,17 @@ export function createRemote(bridge, preferences, message) {
     $('music-hint').textContent = !bridge.ready ? 'ESP32に接続してください'
       : !(bridge.features & 128) ? 'Music操作には最新版のスケッチが必要です'
       : !bridge.pad ? '秒数移動には追加キー対応のスケッチが必要です'
-      : seconds.value === '5' ? 'YouTubeの再生バーを選択してください（← / →）'
-      : 'PCでYouTubeのプレーヤーを選択してください（J / L）';
+      : seconds.value === '5' ? 'YouTubeの再生バーを選択してください（→）'
+      : 'PCでYouTubeのプレーヤーを選択してください（L）';
   }
   seconds.onchange = () => {
     seekHint();
     try { localStorage.setItem(seekStorage, seconds.value); }
     catch { message('秒数はこの画面でのみ有効です',true); }
   };
-  function seek(forward) {
-    const five = seconds.value === '5';
-    const key = five ? (forward ? '→' : '←') : (forward ? 'L' : 'J');
-    enqueue(key, seconds.value === '30' ? 3 : 1);
-  }
-  $('seek-back').onclick = () => seek(false);
-  $('seek-forward').onclick = () => seek(true);
+  $('seek-forward').onclick = () => {
+    enqueue(seconds.value === '5' ? '→' : 'L', seconds.value === '30' ? 3 : 1);
+  };
   let generation = 0, running = false;
   const queue = [];
   function enqueue(key, count = 1) {
@@ -125,7 +121,7 @@ export function createRemote(bridge, preferences, message) {
     if (!bridge.ready || document.hidden) reset();
     slider.disabled = !extended;
     const available = extended && !!bridge.pad;
-    $('seek-back').disabled = $('seek-forward').disabled = !available;
+    $('seek-forward').disabled = !available;
     seekHint();
     const hint = !bridge.ready ? 'ESP32に接続してください' :
       !bridge.pad ? '追加キー対応のESP32スケッチが必要です' : '';
