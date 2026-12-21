@@ -21,12 +21,37 @@ export function createRemote(bridge, preferences, message) {
     button.onclick = () => enqueue(button.dataset.slide);
   }
 
+  const seconds = $('seek-seconds');
+  const seekStorage = 'unideck.seekSeconds';
+  try {
+    const saved = localStorage.getItem(seekStorage);
+    if (['5','10','30'].includes(saved)) seconds.value = saved;
+  } catch { /* Keep the default when storage is unavailable. */ }
+  function seekHint() {
+    $('music-hint').textContent = !bridge.ready ? 'ESP32に接続してください'
+      : !(bridge.features & 128) ? 'Music操作には最新版のスケッチが必要です'
+      : !bridge.pad ? '秒数移動には追加キー対応のスケッチが必要です'
+      : seconds.value === '5' ? 'YouTubeの再生バーを選択してください（← / →）'
+      : 'PCでYouTubeのプレーヤーを選択してください（J / L）';
+  }
+  seconds.onchange = () => {
+    seekHint();
+    try { localStorage.setItem(seekStorage, seconds.value); }
+    catch { message('秒数はこの画面でのみ有効です',true); }
+  };
+  function seek(forward) {
+    const five = seconds.value === '5';
+    const key = five ? (forward ? '→' : '←') : (forward ? 'L' : 'J');
+    enqueue(key, seconds.value === '30' ? 3 : 1);
+  }
+  $('seek-back').onclick = () => seek(false);
+  $('seek-forward').onclick = () => seek(true);
   let generation = 0, running = false;
   const queue = [];
-  function enqueue(key) {
+  function enqueue(key, count = 1) {
     if (!bridge.ready || document.hidden) return;
-    if (queue.length >= 20) { message('送信待ちです。少し待ってから入力してください',true); return; }
-    queue.push(key);
+    if (queue.length + count > 20) { message('送信待ちです。少し待ってから入力してください',true); return; }
+    for (let i = 0; i < count; ++i) queue.push(key);
     if (!running) void drain();
   }
   async function drain() {
@@ -100,6 +125,8 @@ export function createRemote(bridge, preferences, message) {
     if (!bridge.ready || document.hidden) reset();
     slider.disabled = !extended;
     const available = extended && !!bridge.pad;
+    $('seek-back').disabled = $('seek-forward').disabled = !available;
+    seekHint();
     const hint = !bridge.ready ? 'ESP32に接続してください' :
       !bridge.pad ? '追加キー対応のESP32スケッチが必要です' : '';
     const settings = preferences();

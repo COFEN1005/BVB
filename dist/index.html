@@ -74,6 +74,15 @@
         <button id="music-toggle" class="primary" type="button" disabled>▶<span>再生 / 停止</span></button>
         <button id="music-next" class="secondary" type="button" disabled>⏭<span>次の曲</span></button>
       </div>
+      <div class="seek-row" role="group" aria-label="再生位置">
+        <button id="seek-back" class="secondary" type="button" disabled>↶ 戻す</button>
+        <select id="seek-seconds" aria-label="戻す・進める秒数">
+          <option value="5">5秒</option>
+          <option value="10" selected>10秒</option>
+          <option value="30">30秒</option>
+        </select>
+        <button id="seek-forward" class="secondary" type="button" disabled>進める ↷</button>
+      </div>
       <div class="volume-box">
         <label for="volume-slide">音量調整 <output id="volume-change">左右にスライド</output></label>
         <div class="volume-row">
