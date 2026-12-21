@@ -70,19 +70,6 @@ textarea::placeholder { color:var(--muted); opacity:.7; }
 .music-controls { flex:1; min-height:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); grid-template-rows:minmax(0,1fr); gap:10px; padding:4px 0 10px; }
 .music-controls button { min-height:0; height:auto; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; border-radius:16px; font-size:28px; }
 .music-controls button span { font-size:13px; }
-.seek-row { display:grid; grid-template-columns:auto 1fr; gap:10px; margin-bottom:10px; }
-.seek-row button { color:var(--accent); background:var(--soft); }
-#seek-seconds { font-size:16px; text-align:center; font-weight:650; min-width:82px; }
-@media (max-height:460px) {
-  .seek-row { margin-bottom:5px; }
-  .seek-row button { height:36px; }
-  #seek-seconds { padding:3px; }
-  #panel-music .music-controls { padding:0 0 5px; }
-}
-@media (max-height:330px) {
-  #panel-music:not([hidden]) { overflow-y:auto; }
-  #panel-music .music-controls { flex:1 0 36px; }
-}
 .volume-box { background:var(--surface); border:1px solid var(--border); padding:14px; border-radius:16px; }
 .volume-box label,.volume-row { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .volume-box label { margin-bottom:6px; font-size:14px; font-weight:650; }

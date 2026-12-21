@@ -131,6 +131,9 @@ function update() {
   remote.update(extended);
   $('pc-escape').disabled = !extended;
   $('pc-escape').title = bridge.ready && !(bridge.features & 128) ? 'ESCには最新版ESP32スケッチが必要です' : '';
+  $('music-hint').textContent = !bridge.ready ? 'ESP32に接続してください'
+    : !(bridge.features & 128) ? 'Music操作には最新版ESP32スケッチの書き込みが必要です'
+    : 'PCで再生中の音楽を操作します';
   for (const id of ['music-previous','music-toggle','music-next','music-volume-down','music-volume-up']) $(id).disabled = !extended;
   for (const id of ['gamepad-left','gamepad-right']) $(id).disabled = !bridge.ready || !bridge.mouse || bridge.busy || document.hidden;
   for (const id of ['pad1','pad2','pad3']) {
